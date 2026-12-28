@@ -11,9 +11,14 @@ export function kobleOkt(okt: Okt, redaktor: Redaktor): () => void {
   let vises = false;
   let dokumentId: string | null = null;
 
+  const rullebeholder = () => redaktor.visning?.dom.closest('.skrivebord');
+
   const frakoble = okt.koble({
     les: () => redaktor.avledet.innhold,
-    posisjon: () => ({ markor: redaktor.tilstand.selection.head, rulling: window.scrollY }),
+    posisjon: () => ({
+      markor: redaktor.tilstand.selection.head,
+      rulling: rullebeholder()?.scrollTop ?? 0,
+    }),
     vis: (dokument, posisjon) => {
       vises = true;
       redaktor.vis(dokument, posisjon?.markor);
@@ -22,11 +27,11 @@ export function kobleOkt(okt: Okt, redaktor: Redaktor): () => void {
       const erBytte = dokument.id !== dokumentId;
       dokumentId = dokument.id;
       if (!erBytte) return;
-      // Arkene må være tegnet før siden er lang nok til å rulles.
+      // Arkene må være tegnet før flaten er lang nok til å rulles.
       requestAnimationFrame(() => {
         if (!document.querySelector(':popover-open:not(.verktoytips)'))
           redaktor.visning?.dom.focus({ preventScroll: true });
-        window.scrollTo({ top: posisjon?.rulling ?? 0, behavior: 'instant' });
+        rullebeholder()?.scrollTo({ top: posisjon?.rulling ?? 0, behavior: 'instant' });
       });
     },
   });

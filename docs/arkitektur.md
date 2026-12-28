@@ -42,10 +42,12 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | lese dokumentet, numre eller arkene mens det redigeres | `Redaktor.avledet`, som alltid er oppdatert, og `Redaktor.lytt` |
 | legge til en handling | en fil i `src/kommandoer`, tatt med i `register.ts` |
 | vise en meny, et felt eller et verktøytips over siden | `Menyknapp`, `Meny` eller `Sprettflate` i `src/ui`, og `data-tips`. De tar seg av plassering, tastatur, fokus og smal skjerm |
-| gi noe egne valg ved høyreklikk | en `Kontekstkilde` (`src/kommandoer/kontekst.ts`) |
+| gi noe egne valg ved høyreklikk | en `Kontekstkilde` (`src/kommandoer/kontekst.ts`) i `kilder` på `Kontekstmeny`. Den mest bestemte står først |
+| vise verktøy for det som er valgt | en `Verktoyrad` på plassen til `Tekstverktoy` i `App.tsx`. Det som ikke får plass, havner i «Mer» etter `viktighet` |
+| si noe kort til brukeren | `beskjed.vis` (`src/kommandoer/beskjed.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler |
-| dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Nye formater får plass i `Eksportvindu` |
+| dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Et bilde med forklaring lages med `bildeoppsett`, og teksten med `skrivTekst`. Et nytt format legges til i `src/ui/deling/formater.ts` og får sin visning i `Forhandsvisning.tsx` |
 | hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
 | vise dokumenttekst | `skriftstabel(familie)` som `font-family`, og `TABULATOR` som `tab-size` i em |
 
@@ -54,7 +56,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | Fil | Kjøres | Til |
 | --- | --- | --- |
 | `src/**/*.test.ts` | `npm test`, uten nettleser | Regler, geometri, ombryting og redigering. Ombrytingen måler med de ekte fontene |
-| `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument |
+| `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument, og `menybenk.tsx` viser menyene uten appen |
 | `e2e/*.spec.ts` | `npm run e2e` | Brukerreiser i det ferdige bygget |
 
 `src/test/testdokument.ts` er felles testdokument. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
@@ -75,6 +77,14 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 
+**Skallet følger den synlige flaten.** `.skall` er like stort som det skjermtastaturet lar stå igjen, og bare `.skrivebord` ruller. Arket skaleres med `transform`, så dokumentets egne mål er de samme ved alle zoomnivåer. `--visningszoom` brukes av det som skal være like stort på skjermen uansett.
+
+**To visninger av samme redigeringsflate.** Skrivevisning er bare andre stilregler (`data-modus`), uten ark og sideskiller. Den er standard på smal skjerm, der et helt ark blir for lite til å skrive på.
+
+**Avsnittsstiler har ikke snarveier.** Overskrifter og kode skrives i stedet med tegn først i avsnittet (`tekstregler.ts`), fordi Ctrl+Alt og tall gir @ og £ på norsk tastatur.
+
+**Lister kopieres som ekte lister.** I dokumentet er punktene flate, men `tekstutklipp.ts` nøster dem på vei ut, så andre programmer forstår dem.
+
 **Samme tegning overalt.** Objekter omformes til enkle tegneelementer (bane, tekst, bilde). SVG på skjermen, PDF og PNG tegner de samme elementene.
 
 **Egen sideinndeling.** Ombrytingen måler tekst med de samme fontfilene som PDF-en bygger inn (fontkit), så resultatet er likt i alle nettlesere. Forhåndsvisning og PDF tegner nøyaktig det samme, og redigeringsflaten legger sideskiftene der ombrytingen sier. Stilarket i `dokumentcss.ts` lages derfor av de samme verdiene, og ligaturer er av overalt. Regelen for hvor en linje kan brytes, er målt i Chromium. Nettleserens utskrift brukes ikke, fordi den ikke gir kontroll over sidebrudd, metadata eller hva som blir med.
@@ -88,6 +98,12 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 **Bilder etter innhold.** En bildekilde har SHA-256 av filen som id. Samme skjermbilde lagres én gang, og en kilde kan aldri endres.
 
 **Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området, ett om gangen når de trengs. Eksportene får aldri tilgang til originalen. Har originalen andre mål enn dokumentet venter, eller feiler klargjøringen på annen måte, stopper delingen. Forhåndsvisningen og filen lages av samme `Delingsgrunnlag`, og `utelatelser` viser hva som fjernes, regnet ut med de samme synlighetsreglene.
+
+**Teksten skrives av én funksjon.** `skrivTekst` går gjennom dokumentet for både Markdown og prompt. Markdown får spesialtegnene omskrevet, så de vises slik de ble skrevet. Prompten har ordene nøyaktig som de er, fordi den leses som ren tekst. Kommentarer skrives «Kommentar 3», ikke som en nummerert liste, så de ikke blandes med brukerens egne lister.
+
+**Hvert bilde kan stå alene, men gjentar ikke teksten ved siden av.** En PNG har «Bilde 2» og kommentarene tegnet under. I Markdown-pakken står de som tekst, og bildefilen har bare markeringene. PNG-er har én piksel per kildepiksel, så skjermbildet er like skarpt som originalen.
+
+**Arbeidsfilen deles ikke fra eksportvinduet.** Den har originalene og ligger derfor bare i dokumentmenyen, med forklaring.
 
 **Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje. Har fanen ingen egne endringer, viser den det nyeste av seg selv.
 

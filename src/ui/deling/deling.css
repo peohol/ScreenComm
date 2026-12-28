@@ -191,7 +191,7 @@
     &:has(:disabled) {
       background: none;
 
-      & > :not(small) {
+      & > :not(small, input) {
         opacity: 0.38;
       }
     }

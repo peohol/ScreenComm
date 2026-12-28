@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { lesPng, limInnBilde } from '../src/test/nettleser';
 
 const PDFKODE = '**/assets/pdf-*.js';
 
@@ -49,4 +51,55 @@ test('uten nett kan eksporten prøves igjen når nettet er tilbake', async ({ pa
   await page.getByRole('button', { name: 'Last ned PDF' }).click();
   await expect(page.getByRole('alert')).toContainText('uten nett');
   await expect(page.getByRole('button', { name: 'Prøv igjen' })).toBeVisible();
+});
+
+test('prompten har det siste som ble skrevet, og kopieres med ett klikk neste gang', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const kvittering = page.getByRole('dialog').getByRole('status');
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await limInnBilde(page, 400, 300);
+  await expect(page.locator('.tegning')).toHaveCount(1);
+  await page.keyboard.type('Gjør knappen');
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('radio', { name: 'Prompt' }).check();
+  await page.keyboard.press('Enter');
+  await expect(kvittering).toContainText('Prompten er kopiert');
+
+  // Fokus er tilbake der brukeren skrev, og formatet er husket.
+  await page.keyboard.press('Escape');
+  await page.keyboard.type(' større');
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.keyboard.press('Enter');
+  await expect(kvittering).toContainText('Prompten er kopiert');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'Teksten viser til Bilde 1. Bildet følger ikke med teksten og må legges ved.\n\n[Bilde 1]\n\nGjør knappen større\n',
+  );
+});
+
+test('foreslår bildet som er valgt i dokumentet, som PNG', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await expect(page.getByRole('radio', { name: 'PNG' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  for (const [i, bredde] of [400, 300, 200].entries()) {
+    await limInnBilde(page, bredde, 100);
+    await expect(page.locator('.tegning')).toHaveCount(i + 1);
+    await page.keyboard.press('Enter');
+  }
+  await page.locator('.tegning').nth(1).click();
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('radio', { name: 'PNG' }).check();
+  await expect(page.getByRole('radio', { name: 'Bilde 2' })).toBeChecked();
+  const nedlasting = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  const fil = await nedlasting;
+  expect(fil.suggestedFilename()).toBe('Uten tittel – bilde 2.png');
+  // Bildet er 300 bredt. Margene er 12 punkt, altså 16 piksler i naturlig størrelse.
+  expect(lesPng(await readFile(await fil.path())).bredde).toBe(332);
 });

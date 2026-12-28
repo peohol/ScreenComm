@@ -1,4 +1,3 @@
-import { NodeSelection } from 'prosemirror-state';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { lastFonter } from '../gjengivelse/lastfonter';
@@ -8,14 +7,20 @@ import { kommandoer, snarveier } from '../kommandoer/register';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
 import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
+import { Beskjed } from './Beskjed';
+import { Bildeverktoy } from './Bildeverktoy';
 import { Eksportknapp } from './deling/Eksportknapp';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
 import { Dokumentlinje } from './dokumenter/Dokumentlinje';
 import { Varsel } from './dokumenter/Varsel';
 import { Kommandoknapp } from './Knapp';
+import { Kontekstmeny } from './Kontekstmeny';
 import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
+import { useSmalSkjerm, useSynligFlate } from './skall';
+import { Tekstverktoy } from './Tekstverktoy';
 import { Verktoytips } from './Verktoytips';
+import { Visningsvalg } from './Visningsvalg';
 
 async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['visFeil']) {
   // Vent på dokumentet, så brukeren aldri begynner på et ark som blir byttet ut.
@@ -35,12 +40,6 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
     okt.aktivt(),
   );
   return { maaler, fester, redaktor };
-}
-
-function valgtIllustrasjon({ tilstand: { selection } }: Redaktor): string | null {
-  return selection instanceof NodeSelection && erIllustrasjon(selection.node)
-    ? illustrasjonI(selection.node).id
-    : null;
 }
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
@@ -70,32 +69,40 @@ function Arbeid({
   useSyncExternalStore(redaktor.lytt, () => redaktor.tilstand);
   useEffect(() => kobleOkt(okt, redaktor), [okt, redaktor]);
 
+  const smal = useSmalSkjerm();
+  useSynligFlate(redaktor);
+
   return (
-    <>
-      <header className="topp">
-        <div className="verktoylinje">
-          <Dokumentlinje okt={okt} handlinger={handlinger} />
-          <div className="verktoy" role="toolbar" aria-label="Verktøy">
-            {Object.values(kommandoer).map((k) => (
-              <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
-            ))}
-            <Eksportknapp
-              dokument={() => okt.aktivt()}
-              hentOriginal={(id) => okt.hentOriginal(id)}
-              maaler={maaler}
-              valgtIllustrasjon={() => valgtIllustrasjon(redaktor)}
-            />
-          </div>
-        </div>
-        <Varsel okt={okt} handlinger={handlinger} />
+    <div className="skall">
+      <header className="dokumentdel">
+        <Dokumentlinje okt={okt} handlinger={handlinger} />
       </header>
-      <main className="skrivebord">
-        <Skriveflate
-          {...{ redaktor, fester, maaler }}
-          bildeadresse={(id) => okt.bildeadresse(id)}
+      <div className="historikkdel">
+        <Kommandoknapp kommando={kommandoer.angre} redaktor={redaktor} />
+        <Kommandoknapp kommando={kommandoer.gjorOm} redaktor={redaktor} />
+      </div>
+      {erIllustrasjon(redaktor.valgtBlokk) ? (
+        <Bildeverktoy redaktor={redaktor} />
+      ) : (
+        <Tekstverktoy redaktor={redaktor} smal={smal} />
+      )}
+      <div className="sluttdel">
+        <Visningsvalg redaktor={redaktor} />
+        <Eksportknapp
+          dokument={() => okt.aktivt()}
+          hentOriginal={(id) => okt.hentOriginal(id)}
+          maaler={maaler}
+          valgtIllustrasjon={() => {
+            const { valgtBlokk } = redaktor;
+            return erIllustrasjon(valgtBlokk) ? illustrasjonI(valgtBlokk).id : null;
+          }}
         />
-      </main>
+      </div>
+      <Varsel okt={okt} handlinger={handlinger} />
+      <Skriveflate {...{ redaktor, fester, maaler }} bildeadresse={(id) => okt.bildeadresse(id)} />
+      <Beskjed />
+      <Kontekstmeny redaktor={redaktor} />
       <Verktoytips />
-    </>
+    </div>
   );
 }
