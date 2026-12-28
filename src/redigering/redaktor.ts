@@ -1,29 +1,50 @@
-import { baseKeymap, chainCommands } from 'prosemirror-commands';
+import { baseKeymap, chainCommands, deleteSelection } from 'prosemirror-commands';
 import { closeHistory, history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
-import { type Command, EditorState, type Plugin, Selection } from 'prosemirror-state';
+import type { Slice } from 'prosemirror-model';
+import {
+  type Command,
+  EditorState,
+  NodeSelection,
+  type Plugin,
+  Selection,
+} from 'prosemirror-state';
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view';
 import { nyId, nyIllustrasjon } from '../dokument/lag';
 import type { Illustrasjon, Storrelse } from '../dokument/skjema';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { type Avledet, avledet, avledetAv } from './avledet';
-import { type Angretrinn, angretrinn, illustrasjonsendring } from './historikk';
+import { taImotFiler } from './filmottak';
+import { flyttIllustrasjon, unikeIder } from './flytting';
+import { type Angretrinn, angretrinn, finnIllustrasjon, illustrasjonsendring } from './historikk';
 import {
+  bildeinnsetting,
   fortsettUnder,
   fyllPlass,
+  fyllPlassMedUtsnitt,
   holdPlass,
   plassholdere,
   skrivUnder,
   slippPlass,
 } from './innsetting';
+import { klikkUnder } from './klikkunder';
 import { type Innhold, tilNode } from './omforming';
-import { skjema } from './skjema';
+import { erIllustrasjon, skjema } from './skjema';
+import { illustrasjonerI, medBilder, Utklipp, utenFilnavn } from './utklipp';
 
 export interface Bildetilgang {
   /** Kontrollerer og tar vare på bildet. Avviser med en forklaring brukeren kan lese. */
   leggTilBilde: (blob: Blob) => Promise<{ id: string; storrelse: Storrelse }>;
   /** Adressen (blob:) bildet kan vises fra. */
   bildeadresse: (bildeId: string) => string;
+  hentOriginal: (bildeId: string) => Promise<Blob>;
+}
+
+/** Noe som ikke ble satt inn, med en forklaring brukeren kan lese. */
+export interface Avvist {
+  /** Null når det ikke kom fra en fil. */
+  filnavn: string | null;
+  grunn: string;
 }
 
 export interface Redaktorvalg extends Bildetilgang {
@@ -34,7 +55,8 @@ export interface Redaktorvalg extends Bildetilgang {
   snarveier?: Record<string, Command>;
   /** Tillegg fra andre deler, for eksempel regler for skriving. */
   utvidelser?: Plugin[];
-  vedBildefeil?: (feil: unknown, fil: Blob) => void;
+  /** Kalles etter hver innsetting. Listen er tom når alt gikk bra. */
+  vedInnsetting?: (avviste: readonly Avvist[]) => void;
 }
 
 /**
@@ -47,11 +69,15 @@ export class Redaktor {
   #dokumentnummer = 0;
   readonly #lyttere = new Set<() => void>();
   readonly #utvidelser: Plugin[];
+  readonly #utklipp: Utklipp;
+  /** Dokumentet det sist ble kopiert fra. */
+  #kopiertFra = -1;
 
   constructor(
     private readonly valg: Redaktorvalg,
     innhold: Innhold,
   ) {
+    this.#utklipp = new Utklipp(valg.hentOriginal);
     this.#utvidelser = [
       ...(valg.utvidelser ?? []),
       keymap(valg.snarveier ?? {}),
@@ -67,6 +93,9 @@ export class Redaktor {
       angretrinn,
       plassholdere,
       skrivUnder,
+      klikkUnder,
+      unikeIder,
+      bildeinnsetting((filer) => this.settInnBilder(filer)),
       avledet(valg.maaler),
     ];
     this.#tilstand = this.#nyTilstand(innhold);
@@ -88,11 +117,20 @@ export class Redaktor {
           ? { illustrasjon: this.valg.illustrasjonsvisning }
           : {},
         dispatchTransaction: (tr) => this.#sett(this.#tilstand.apply(tr)),
-        handlePaste: (_, hendelse) => this.#limInn(hendelse),
+        clipboardSerializer: this.#utklipp.serializer,
+        clipboardParser: this.#utklipp.parser,
+        handleDOMEvents: { copy: this.#kopierer, cut: this.#kopierer },
+        handlePaste: (_, hendelse, utsnitt) => this.#limInn(hendelse, utsnitt),
+        handleScrollToSelection: rullTilIllustrasjon,
       },
     );
     this.#visning = visning;
+    const slutt = taImotFiler(visning, (filer, pos) => {
+      visning.focus();
+      void this.settInnBilder(filer, pos);
+    });
     return () => {
+      slutt();
       visning.destroy();
       if (this.#visning === visning) this.#visning = null;
     };
@@ -158,33 +196,119 @@ export class Redaktor {
     if (trinn === 'nytt') this.avsluttTrinn();
   }
 
+  velgIllustrasjon(id: string) {
+    const funnet = finnIllustrasjon(this.#tilstand, id);
+    if (!funnet) return;
+    const { tr } = this.#tilstand;
+    this.#sett(this.#tilstand.apply(tr.setSelection(NodeSelection.create(tr.doc, funnet.pos))));
+    this.#visning?.focus();
+  }
+
+  /** Flytter hele illustrasjonen til en posisjon mellom to blokker, som ett angretrinn. */
+  flyttIllustrasjon(id: string, til: number) {
+    const tr = flyttIllustrasjon(this.#tilstand, id, til);
+    if (!tr) return;
+    this.#sett(this.#tilstand.apply(tr));
+    this.avsluttTrinn();
+    this.#visning?.focus();
+  }
+
   /** Setter inn bilder i rekkefølge ved markøren, eller ved `pos`, selv om klargjøringen tar tid. */
-  async settInnBilder(filer: readonly Blob[], pos = this.#tilstand.selection.to): Promise<void> {
+  async settInnBilder(filer: readonly Blob[], pos?: number): Promise<void> {
+    await this.#medPlass(pos ?? this.#tilstand.selection.to, async (plass, gjelder) => {
+      const avviste: Avvist[] = [];
+      for (const fil of filer) {
+        try {
+          const { id, storrelse } = await this.valg.leggTilBilde(fil);
+          if (!gjelder()) return;
+          const node = skjema.node('illustrasjon', { data: nyIllustrasjon(id, storrelse) });
+          this.#sett(this.#tilstand.apply(fyllPlass(this.#tilstand, plass, node)));
+          this.avsluttTrinn();
+        } catch (feil) {
+          avviste.push({
+            filnavn: utenFilnavn(fil) ? null : (fil as File).name,
+            grunn: forklar(feil),
+          });
+        }
+      }
+      this.valg.vedInnsetting?.(avviste);
+    });
+  }
+
+  /** Holder av plassen til arbeidet er ferdig. `gjelder` er usann når dokumentet er byttet ut. */
+  async #medPlass(pos: number, arbeid: (plass: string, gjelder: () => boolean) => Promise<void>) {
     const dokumentnummer = this.#dokumentnummer;
+    const gjelder = () => this.#dokumentnummer === dokumentnummer;
     const plass = nyId();
     this.#sett(this.#tilstand.apply(holdPlass(this.#tilstand, plass, pos)));
-    for (const fil of filer) {
-      try {
-        const { id, storrelse } = await this.valg.leggTilBilde(fil);
-        if (this.#dokumentnummer !== dokumentnummer) return;
-        const node = skjema.node('illustrasjon', { data: nyIllustrasjon(id, storrelse) });
-        this.#sett(this.#tilstand.apply(fyllPlass(this.#tilstand, plass, node)));
-        this.avsluttTrinn();
-      } catch (feil) {
-        this.valg.vedBildefeil?.(feil, fil);
-      }
-    }
-    if (this.#dokumentnummer === dokumentnummer) {
-      this.#sett(this.#tilstand.apply(slippPlass(this.#tilstand, plass)));
+    try {
+      await arbeid(plass, gjelder);
+    } finally {
+      if (gjelder()) this.#sett(this.#tilstand.apply(slippPlass(this.#tilstand, plass)));
     }
   }
 
-  #limInn({ clipboardData }: ClipboardEvent): boolean {
-    if (!clipboardData) return false;
-    const bilder = [...clipboardData.files].filter((f) => f.type.startsWith('image/'));
-    // Regneark og tekstbehandlere legger også ved et bilde av teksten. Da er det teksten som gjelder.
-    if (bilder.length === 0 || clipboardData.getData('text/plain').trim() !== '') return false;
-    void this.settInnBilder(bilder);
+  readonly #kopierer = (): boolean => {
+    if (this.#tilstand.selection.empty) return false;
+    this.#utklipp.begynn();
+    this.#kopiertFra = this.#dokumentnummer;
+    return false;
+  };
+
+  /** Limer inn illustrasjoner som er kopiert her. Alt annet gjør ProseMirror. */
+  #limInn({ clipboardData }: ClipboardEvent, utsnitt: Slice): boolean {
+    if (this.#utklipp.manglerNoe(clipboardData?.getData('text/html') ?? '')) {
+      this.valg.vedInnsetting?.([{ filnavn: null, grunn: ANNEN_FANE }]);
+      if (utsnitt.size === 0) return true;
+    }
+    if (illustrasjonerI(utsnitt).length === 0) return false;
+    void this.#settInnKopi(utsnitt);
     return true;
   }
+
+  async #settInnKopi(utsnitt: Slice): Promise<void> {
+    if (!(this.#tilstand.selection instanceof NodeSelection)) this.utfor(deleteSelection);
+    const settInn = (plass: string, innhold: Slice) => {
+      const { content, openStart } = innhold;
+      const bareBildet = content.childCount === 1 && openStart === 0 && content.firstChild;
+      const fyll = bareBildet
+        ? fyllPlass(this.#tilstand, plass, bareBildet)
+        : fyllPlassMedUtsnitt(this.#tilstand, plass, innhold);
+      this.#sett(this.#tilstand.apply(fyll));
+      this.avsluttTrinn();
+    };
+    const pos = this.#tilstand.selection.to;
+    // I samme dokument finnes bildene allerede, og kopien settes inn uten å vente.
+    const sammeDokument = this.#kopiertFra === this.#dokumentnummer;
+    await this.#medPlass(pos, async (plass, gjelder) => {
+      if (sammeDokument) return settInn(plass, utsnitt);
+      try {
+        const nye = new Map<string, string>();
+        for (const [id, original] of await this.#utklipp.originaler(utsnitt)) {
+          nye.set(id, (await this.valg.leggTilBilde(original)).id);
+        }
+        if (gjelder()) settInn(plass, medBilder(utsnitt, nye));
+      } catch (feil) {
+        this.valg.vedInnsetting?.([{ filnavn: null, grunn: forklar(feil) }]);
+      }
+    });
+  }
+}
+
+const ANNEN_FANE = 'Bildet må limes inn i samme fane som det ble kopiert fra.';
+
+const forklar = (feil: unknown): string =>
+  feil instanceof Error && feil.message ? feil.message : 'Bildet kunne ikke leses.';
+
+/** Bildet tegnes rett etter at ProseMirror er ferdig, så høyden er først kjent da. */
+function rullTilIllustrasjon(visning: EditorView): boolean {
+  const valgt = ({ selection }: EditorState) =>
+    selection instanceof NodeSelection && erIllustrasjon(selection.node) ? selection.from : null;
+  if (valgt(visning.state) === null) return false;
+  requestAnimationFrame(() => {
+    const pos = visning.isDestroyed ? null : valgt(visning.state);
+    const figur = pos === null ? null : visning.nodeDOM(pos);
+    if (figur instanceof HTMLElement) figur.scrollIntoView({ block: 'nearest' });
+  });
+  return true;
 }

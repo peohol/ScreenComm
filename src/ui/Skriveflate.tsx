@@ -1,3 +1,4 @@
+import './bilder.css';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal } from '../gjengivelse/ombryting';

@@ -23,6 +23,7 @@ function lag(start: Innhold) {
     {
       maaler: testmaaler,
       bildeadresse: (id) => id,
+      hentOriginal: async () => new Blob(),
       leggTilBilde: () =>
         new Promise((ok, avvis) => {
           ventende.push({
@@ -30,7 +31,7 @@ function lag(start: Innhold) {
             feil: () => avvis(new Error('skadet')),
           });
         }),
-      vedBildefeil: (f) => feil.push(f),
+      vedInnsetting: (avviste) => feil.push(...avviste),
     },
     start,
   );

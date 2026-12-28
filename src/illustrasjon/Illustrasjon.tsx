@@ -4,6 +4,7 @@ import { tegnIllustrasjon } from '../gjengivelse/tegnillustrasjon';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { arkskille } from '../redigering/avledet';
 import type { Redaktor } from '../redigering/redaktor';
+import { Drahandtak } from './Drahandtak';
 import { Tegning, visningsrute } from './Tegning';
 
 /** Bildet med markeringer, og kommentarlisten under. Størrelsen bestemmes av ombrytingen. */
@@ -40,6 +41,7 @@ export function Illustrasjon({
 
   return (
     <>
+      <Drahandtak id={data.id} nummer={nummer} redaktor={redaktor} />
       <svg
         className="tegning"
         data-valgt={valgt || undefined}

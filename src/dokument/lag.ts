@@ -8,6 +8,15 @@ import {
 
 export const nyId = (): string => crypto.randomUUID();
 
+/** Kopi av en illustrasjon, et objekt eller en kommentar der alt har nye id-er. `bildeId` består. */
+export function medNyeIder<T>(verdi: T): T {
+  if (Array.isArray(verdi)) return verdi.map((v) => medNyeIder(v)) as T;
+  if (verdi === null || typeof verdi !== 'object') return verdi;
+  return Object.fromEntries(
+    Object.entries(verdi).map(([felt, v]) => [felt, felt === 'id' ? nyId() : medNyeIder(v)]),
+  ) as T;
+}
+
 export function tomtAvsnitt(): Tekstblokk {
   return { type: 'tekst', stil: 'brodtekst', liste: null, innhold: [] };
 }

@@ -41,13 +41,15 @@ export async function pdfAv(dokument: Dokument): Promise<Uint8Array> {
 
 export async function visDokument(dokument: Dokument): Promise<Redaktor> {
   const maaler = new Tekstmaaler(await lastFonter());
-  const adresse = URL.createObjectURL(await testbilde());
+  const bilde = await testbilde();
+  const adresse = URL.createObjectURL(bilde);
   const bildeadresse = () => adresse;
   const fester = new Festelager();
   const redaktor = new Redaktor(
     {
       maaler,
       bildeadresse,
+      hentOriginal: async () => bilde,
       illustrasjonsvisning: fester.lagVisning,
       leggTilBilde: async () => TESTBILDE,
     },
