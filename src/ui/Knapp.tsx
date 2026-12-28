@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties, MouseEvent, ReactNode } from 'react';
 import type { Farge } from '../design/dokumentstil';
-import type { Kommando } from '../kommandoer/kommando';
+import { type Kommando, synligSnarvei } from '../kommandoer/kommando';
 import { ariaSnarvei } from '../kommandoer/snarvei';
 import type { Redaktor } from '../redigering/redaktor';
 import { Ikon } from './Ikon';
@@ -31,6 +31,7 @@ export function Knapp({
   children,
   vedKlikk,
   className = '',
+  style,
   ...resten
 }: Knappegenskaper) {
   return (
@@ -38,7 +39,7 @@ export function Knapp({
       {...resten}
       type="button"
       className={`knapp ${pek?.lys ? 'ikon-lys-farge' : ''} ${className}`}
-      style={pek && ({ '--ikon-pek': pek.verdi } as CSSProperties)}
+      style={{ ...(pek && ({ '--ikon-pek': pek.verdi } as CSSProperties)), ...style }}
       aria-label={navn}
       aria-pressed={paa}
       aria-disabled={av || undefined}
@@ -62,7 +63,7 @@ export function Kommandoknapp({ kommando, redaktor }: { kommando: Kommando; reda
     <Knapp
       navn={kommando.navn}
       ikon={kommando.ikon}
-      snarvei={kommando.snarveier?.[0]}
+      snarvei={synligSnarvei(kommando)}
       paa={kommando.erPaa?.(redaktor.tilstand)}
       av={!redaktor.kan(kommando.utfor)}
       vedKlikk={() => redaktor.utfor(kommando.utfor)}

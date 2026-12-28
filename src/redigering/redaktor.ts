@@ -1,7 +1,7 @@
 import { baseKeymap, chainCommands, deleteSelection } from 'prosemirror-commands';
 import { closeHistory, history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
-import type { Slice } from 'prosemirror-model';
+import type { Node, Slice } from 'prosemirror-model';
 import {
   type Command,
   EditorState,
@@ -33,6 +33,7 @@ import { AnnenFane, type Avvist, Innsettingsfeil } from './innsettingsfeil';
 import { klikkUnder } from './klikkunder';
 import { type Innhold, tilNode } from './omforming';
 import { erIllustrasjon, skjema } from './skjema';
+import { tekstregler } from './tekstregler';
 import { illustrasjonerI, Utklipp, utenFilnavn } from './utklipp';
 
 export interface Bildetilgang {
@@ -79,6 +80,7 @@ export class Redaktor {
     });
     this.#utvidelser = [
       ...(valg.utvidelser ?? []),
+      ...tekstregler,
       keymap(valg.snarveier ?? {}),
       keymap({ Enter: fortsettUnder }),
       keymap({
@@ -120,6 +122,9 @@ export class Redaktor {
         nodeViews: this.valg.illustrasjonsvisning
           ? { illustrasjon: this.valg.illustrasjonsvisning }
           : {},
+        // Markøren skal ikke ligge helt inntil verktøylinjen eller tastaturet når det rulles.
+        scrollThreshold: 24,
+        scrollMargin: 48,
         dispatchTransaction: (tr) => this.#sett(this.#tilstand.apply(tr)),
         clipboardSerializer: this.#utklipp.serializer,
         clipboardParser: this.#utklipp.parser,
@@ -181,6 +186,30 @@ export class Redaktor {
 
   kan(kommando: Command): boolean {
     return kommando(this.#tilstand, undefined, this.#visning ?? undefined);
+  }
+
+  /** Bildet eller sideskiftet som er valgt i sin helhet, eller null når markøren står i tekst. */
+  get valgtBlokk(): Node | null {
+    const { selection } = this.#tilstand;
+    return selection instanceof NodeSelection ? selection.node : null;
+  }
+
+  /** Setter markøren i teksten nærmest posisjonen. */
+  settMarkor(pos: number) {
+    const { doc, tr } = this.#tilstand;
+    this.#sett(this.#tilstand.apply(tr.setSelection(Selection.near(doc.resolve(pos)))));
+  }
+
+  /** Velger blokken som begynner ved posisjonen, for eksempel et bilde eller sideskift. */
+  velg(pos: number) {
+    const { doc, tr } = this.#tilstand;
+    this.#sett(this.#tilstand.apply(tr.setSelection(NodeSelection.create(doc, pos))));
+  }
+
+  /** Ruller markøren frem hvis brukeren skriver i dokumentet. */
+  visMarkor() {
+    if (this.#visning?.hasFocus())
+      this.#sett(this.#tilstand.apply(this.#tilstand.tr.scrollIntoView()));
   }
 
   /** Hindrer at det neste brukeren gjør, slås sammen med det som nettopp ble gjort. */
