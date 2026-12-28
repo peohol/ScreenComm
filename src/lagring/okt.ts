@@ -71,6 +71,7 @@ export class Okt {
   private klokke: ReturnType<typeof setTimeout> | undefined;
   private frist = 0;
   private feilPaRad = 0;
+  /** Det forrige dokumentet er ikke åpnet ennå, fordi lageret ikke svarte. */
   private oppstartFeilet = false;
   private bilde: Oktbilde;
   private readonly lyttere = new Set<() => void>();
@@ -187,6 +188,11 @@ export class Okt {
     return status.type === 'feil' && status.feil.arsak === arsak;
   }
 
+  /** Et nytt, tomt ark ingen har skrevet på. */
+  private get erUrort(): boolean {
+    return this.endring === 0 && this.dokument.revisjon === 0;
+  }
+
   get altErLagret(): boolean {
     return this.endring === this.lagretEndring;
   }
@@ -236,6 +242,7 @@ export class Okt {
     }
     this.lagretEndring = endring;
     this.feilPaRad = 0;
+    this.oppstartFeilet = false;
     this.oppdater({
       status: { type: this.altErLagret ? 'lagret' : 'lagrer' },
       iPapirkurv: false,
@@ -247,9 +254,7 @@ export class Okt {
 
   /** Når brukeren selv ber om det: prøver oppstarten på nytt, eller lagrer uansett årsak til feilen. */
   async provIgjen(): Promise<void> {
-    if (this.oppstartFeilet && this.endring === 0 && this.dokument.revisjon === 0) {
-      this.oppstartFeilet = false;
-      this.oppdater({ status: { type: 'urort' } });
+    if (this.oppstartFeilet && this.erUrort) {
       await this.apneSiste(this.bytte);
       return;
     }
@@ -329,13 +334,14 @@ export class Okt {
   /**
    * Åpner dokumentet brukeren holdt på med sist, ellers det nyeste, ellers et tomt ark. Vis arket
    * når løftet er innfridd. Svarer ikke lageret, begynner brukeren på et tomt ark i stedet for å
-   * vente, og det blir ikke byttet ut senere.
+   * vente. Det blir ikke byttet ut senere, uten at brukeren ber om det med `provIgjen`.
    */
   async start(): Promise<void> {
     let ventet: ReturnType<typeof setTimeout> | undefined;
     const tidsgrense = new Promise<void>((ja) => {
       ventet = setTimeout(() => {
         this.bytte += 1;
+        this.oppstartenFeilet(new Lagringsfeil('utilgjengelig'));
         ja();
       }, TIDER.oppstart);
     });
@@ -349,14 +355,25 @@ export class Okt {
       const sist = lesSist();
       const id = sist?.id ?? (await this.lager.liste()).find((d) => !d.slettet)?.id;
       const info = id && (await this.lager.info(id));
-      if (info && !info.slettet && bytte === this.bytte) await this.apne(info.id);
+      if (bytte !== this.bytte) return;
+      if (info && !info.slettet) await this.apne(info.id);
+      else if (this.oppstartFeilet && this.erUrort) {
+        // Lageret svarer igjen, men det er ikke noe å åpne.
+        this.oppstartFeilet = false;
+        this.oppdater({ status: { type: 'urort' } });
+      }
     } catch (feil) {
       if (feil instanceof Dokumentfeil) this.oppdater({ oppstartsfeil: feil.message });
-      else if (feil instanceof Lagringsfeil) {
-        this.oppstartFeilet = true;
-        this.oppdater({ status: { type: 'feil', feil } });
-      } else throw feil;
+      else if (feil instanceof Lagringsfeil) this.oppstartenFeilet(feil);
+      else throw feil;
     }
+  }
+
+  private oppstartenFeilet(feil: Lagringsfeil): void {
+    // Et sent svar skal ikke endre statusen til noe brukeren har begynt på i mellomtiden.
+    if (!this.erUrort) return;
+    this.oppstartFeilet = true;
+    this.oppdater({ status: { type: 'feil', feil } });
   }
 
   /** @param valg.forkast åpner selv om det som står på arket ikke lar seg lagre. */
@@ -406,6 +423,7 @@ export class Okt {
     clearTimeout(this.klokke);
     this.klokke = undefined;
     this.feilPaRad = 0;
+    this.oppstartFeilet = false;
     for (const adresse of this.adresser.values()) URL.revokeObjectURL(adresse);
     this.adresser.clear();
     this.dokument = dokument;
@@ -489,6 +507,8 @@ export class Okt {
   }
 
   private huskSist(): void {
+    // Det tomme arket etter en mislykket oppstart er ikke det brukeren holdt på med.
+    if (this.oppstartFeilet) return;
     skrivSist({ id: this.dokument.id, posisjon: this.redigering?.posisjon?.() ?? null });
   }
 

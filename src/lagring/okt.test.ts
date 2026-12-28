@@ -273,6 +273,74 @@ it('prøver oppstarten på nytt etter en forbigående feil', async () => {
   expect(g.innhold()).toEqual([avsnitt('forrige')]);
 });
 
+it('husker det forrige dokumentet når fanen skjules eller lukkes etter en mislykket oppstart', async () => {
+  const f = fane();
+  f.skriv(avsnitt('forrige'));
+  await f.okt.lagreNa();
+  const g = fane();
+  const dokument = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+  const vindu = Object.assign(new EventTarget(), { document: dokument });
+  g.okt.festTil(vindu as unknown as Window);
+  vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => {
+    throw new DOMException('sperret', 'SecurityError');
+  });
+  await g.okt.start();
+  dokument.dispatchEvent(new Event('visibilitychange'));
+  vindu.dispatchEvent(new Event('beforeunload'));
+
+  const ny = fane();
+  await ny.okt.start();
+  expect(ny.innhold()).toEqual([avsnitt('forrige')]);
+  await g.okt.provIgjen();
+  expect(g.innhold()).toEqual([avsnitt('forrige')]);
+
+  // Når noe er åpnet, huskes det som vanlig.
+  await g.okt.nytt();
+  g.skriv(avsnitt('neste'));
+  await g.okt.lagreNa();
+  const siste = fane();
+  await siste.okt.start();
+  expect(siste.innhold()).toEqual([avsnitt('neste')]);
+});
+
+it('svarer ikke lageret ved oppstart, får brukeren vite det og kan prøve igjen', async () => {
+  const f = fane();
+  f.skriv(avsnitt('forrige'));
+  await f.okt.lagreNa();
+  const g = fane();
+  let slipp = () => {};
+  const info = g.lager.info.bind(g.lager);
+  vi.spyOn(g.lager, 'info').mockImplementationOnce(async (id) => {
+    await new Promise<void>((ja) => {
+      slipp = ja;
+    });
+    return info(id);
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const start = g.okt.start();
+  await vi.advanceTimersByTimeAsync(3_000);
+  vi.useRealTimers();
+  await start;
+  expect(g.status()).toBe('utilgjengelig');
+  // Et sent svar bytter ikke ut arket av seg selv.
+  slipp();
+  await new Promise((ja) => setTimeout(ja, 20));
+  expect(g.innhold()).not.toEqual([avsnitt('forrige')]);
+  await g.okt.provIgjen();
+  expect(g.innhold()).toEqual([avsnitt('forrige')]);
+});
+
+it('«prøv igjen» gir et tomt ark når det ikke er noe å åpne', async () => {
+  const f = fane();
+  vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => {
+    throw new DOMException('sperret', 'SecurityError');
+  });
+  await f.okt.start();
+  expect(f.status()).toBe('utilgjengelig');
+  await f.okt.provIgjen();
+  expect(f.status()).toBe('urort');
+});
+
 it('en ugyldig endring lagres ikke, og angring løser det', async () => {
   const f = fane();
   f.skriv(avsnitt('gyldig'));
