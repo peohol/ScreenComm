@@ -136,6 +136,11 @@ test('høyreklikk og menytasten gir valgene for markeringen', async ({ page }) =
   await expect(valg('Slett bilde')).toHaveCount(0);
   await valg('Dupliser').press('Enter');
   await expect(page.locator('.objekt')).toHaveCount(2);
+  // Kopien er fortsatt valgt når menyen er lukket, så tastaturet virker videre på den.
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(page.locator('.objekt')).toHaveCount(3);
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.objekt')).toHaveCount(2);
 
   const boks = await page.locator('.objekt').first().boundingBox();
   if (!boks) throw new Error('Mangler boks');
