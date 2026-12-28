@@ -38,6 +38,7 @@ import {
   stroke,
 } from '@cantoo/pdf-lib';
 import * as fontkit from 'fontkit';
+import { visningstittel } from '../dokument/tittel';
 import { SKRIFTTREKK } from '../gjengivelse/fonter';
 import type { Ark } from '../gjengivelse/ombryting';
 import type { Banesteg, Bildeelement, Tegneelement } from '../gjengivelse/tegneelement';
@@ -53,7 +54,7 @@ type Tekstelement = Extract<Tegneelement, { type: 'tekst' }>;
 export async function lagPdf(grunnlag: Delingsgrunnlag, maaler: Tekstmaaler): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  pdf.setTitle(grunnlag.dokument.tittel || 'Uten tittel', { showInWindowTitleBar: true });
+  pdf.setTitle(visningstittel(grunnlag.dokument), { showInWindowTitleBar: true });
   pdf.setLanguage('nb-NO');
   pdf.setCreator('ScreenComm');
   pdf.setProducer('ScreenComm');

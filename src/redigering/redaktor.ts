@@ -72,9 +72,13 @@ export class Redaktor {
     this.#tilstand = this.#nyTilstand(innhold);
   }
 
-  #nyTilstand(innhold: Innhold): EditorState {
+  #nyTilstand(innhold: Innhold, markor = Number.POSITIVE_INFINITY): EditorState {
     const doc = tilNode(innhold);
-    return EditorState.create({ doc, plugins: this.#utvidelser, selection: Selection.atEnd(doc) });
+    const selection =
+      markor < doc.content.size
+        ? Selection.near(doc.resolve(Math.max(0, markor)))
+        : Selection.atEnd(doc);
+    return EditorState.create({ doc, plugins: this.#utvidelser, selection });
   }
 
   /** Kobler redigeringen til siden. Returnerer en funksjon som kobler den fra igjen. */
@@ -117,10 +121,10 @@ export class Redaktor {
     for (const lytter of this.#lyttere) lytter();
   }
 
-  /** Åpner et annet dokument, med tom angrehistorikk. */
-  vis(innhold: Innhold) {
+  /** Åpner et annet dokument, med tom angrehistorikk. Uten `markor` står markøren til slutt. */
+  vis(innhold: Innhold, markor?: number) {
     this.#dokumentnummer++;
-    this.#sett(this.#nyTilstand(innhold));
+    this.#sett(this.#nyTilstand(innhold, markor));
   }
 
   /** Kalles etter hver endring, også av utvalg. Pilfunksjon, så den passer til useSyncExternalStore. */
