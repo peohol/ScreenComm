@@ -42,7 +42,9 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | lese dokumentet, numre eller arkene mens det redigeres | `Redaktor.avledet`, som alltid er oppdatert, og `Redaktor.lytt` |
 | legge til en handling | en fil i `src/kommandoer`, tatt med i `register.ts` |
 | vise en meny, et felt eller et verktøytips over siden | `Menyknapp`, `Meny` eller `Sprettflate` i `src/ui`, og `data-tips`. De tar seg av plassering, tastatur, fokus og smal skjerm |
-| gi noe egne valg ved høyreklikk | en `Kontekstkilde` (`src/kommandoer/kontekst.ts`) |
+| gi noe egne valg ved høyreklikk | en `Kontekstkilde` (`src/kommandoer/kontekst.ts`) i `kilder` på `Kontekstmeny`. Den mest bestemte står først |
+| vise verktøy for det som er valgt | en `Verktoyrad` på plassen til `Tekstverktoy` i `App.tsx`. Det som ikke får plass, havner i «Mer» etter `viktighet` |
+| si noe kort til brukeren | `beskjed.vis` (`src/kommandoer/beskjed.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler |
 | dele noe | `klargjorForDeling`, og tegn elementene i `Ombryting.ark` eller `tegnIllustrasjon`. Bilder hentes bare fra `Delingsgrunnlag.bilde` |
@@ -52,7 +54,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | Fil | Kjøres | Til |
 | --- | --- | --- |
 | `src/**/*.test.ts` | `npm test`, uten nettleser | Regler, geometri, ombryting og redigering. Ombrytingen måler med de ekte fontene |
-| `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument |
+| `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument, og `menybenk.tsx` viser menyene uten appen |
 | `e2e/*.spec.ts` | `npm run e2e` | Brukerreiser i det ferdige bygget |
 
 `src/test/testdokument.ts` er felles testdokument. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
@@ -72,6 +74,14 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 **Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
+
+**Skallet følger den synlige flaten.** `.skall` er like stort som det skjermtastaturet lar stå igjen, og bare `.skrivebord` ruller. Arket skaleres med `transform`, så dokumentets egne mål er de samme ved alle zoomnivåer. `--visningszoom` brukes av det som skal være like stort på skjermen uansett.
+
+**To visninger av samme redigeringsflate.** Skrivevisning er bare andre stilregler (`data-modus`), uten ark og sideskiller. Den er standard på smal skjerm, der et helt ark blir for lite til å skrive på.
+
+**Avsnittsstiler har ikke snarveier.** Overskrifter og kode skrives i stedet med tegn først i avsnittet (`tekstregler.ts`), fordi Ctrl+Alt og tall gir @ og £ på norsk tastatur.
+
+**Lister kopieres som ekte lister.** I dokumentet er punktene flate, men `tekstutklipp.ts` nøster dem på vei ut, så andre programmer forstår dem.
 
 **Samme tegning overalt.** Objekter omformes til enkle tegneelementer (bane, tekst, bilde). SVG på skjermen, PDF og PNG tegner de samme elementene.
 

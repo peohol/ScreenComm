@@ -1,5 +1,13 @@
 import { type MarkSpec, type Node, type NodeSpec, Schema } from 'prosemirror-model';
-import type { Illustrasjon, Sideretning, Tekstblokk, Tekststil } from '../dokument/skjema';
+import { is } from 'valibot';
+import { uthevinger } from '../design/dokumentstil';
+import {
+  fargeSkjema,
+  type Illustrasjon,
+  type Sideretning,
+  type Tekstblokk,
+  type Tekststil,
+} from '../dokument/skjema';
 
 const TAGG: Record<Tekststil, string> = {
   brodtekst: 'p',
@@ -19,12 +27,16 @@ const avsnitt = (stil: Tekststil, liste: Tekstblokk['liste'] = null): Avsnittsat
   liste,
 });
 
+/** Det dypeste nivået et listepunkt kan ha. Må stemme med dokument/skjema.ts. */
+export const MAKSNIVA = 8;
+const lovligNiva = (niva: number) => Math.min(MAKSNIVA, Math.max(0, Math.trunc(niva) || 0));
+
 /** Nivået og typen til et listepunkt i innlimt HTML, der lister er nøstet. */
 function listeAv(li: HTMLElement): Tekstblokk['liste'] {
   let niva = -1;
   for (let e = li.parentElement; e; e = e.parentElement) if (/^(UL|OL)$/.test(e.tagName)) niva++;
   const type = li.parentElement?.tagName === 'OL' ? 'nummer' : 'punkt';
-  return { type, niva: Math.min(8, Math.max(0, niva)) };
+  return { type, niva: lovligNiva(niva) };
 }
 
 const nodes = {
@@ -43,6 +55,8 @@ const nodes = {
       { tag: 'pre', attrs: avsnitt('kode'), preserveWhitespace: 'full' },
       { tag: 'li > p:first-child', skip: true, priority: 60 },
       { tag: 'li', getAttrs: (li) => avsnitt('brodtekst', listeAv(li)) },
+      // Tabellrader fra regneark og nettsider. Cellene skilles i tekstutklipp.ts.
+      { tag: 'tr', attrs: avsnitt('brodtekst') },
       {
         tag: 'p',
         getAttrs: (p) => {
@@ -50,7 +64,7 @@ const nodes = {
           return avsnitt(
             'brodtekst',
             liste === 'punkt' || liste === 'nummer'
-              ? { type: liste, niva: Number(niva) || 0 }
+              ? { type: liste, niva: lovligNiva(Number(niva)) }
               : null,
           );
         },
@@ -89,15 +103,25 @@ const nodes = {
   },
 } satisfies Record<string, NodeSpec>;
 
+/**
+ * Bare farger ScreenComm selv har satt, godtas. Farger fra andre sider kan være usynlige på arket,
+ * for eksempel hvit tekst fra et mørkt nettsted.
+ */
+const egenFarge = ({ dataset: { farge } }: HTMLElement) =>
+  is(fargeSkjema, farge) && { verdi: farge };
+
 const marks = {
   farge: {
     attrs: { verdi: {} },
-    parseDOM: [{ tag: 'span[data-farge]', getAttrs: (e) => ({ verdi: e.dataset.farge }) }],
+    parseDOM: [{ tag: 'span[data-farge]', getAttrs: egenFarge }],
     toDOM: (m) => ['span', { 'data-farge': m.attrs.verdi, style: `color:${m.attrs.verdi}` }, 0],
   },
   utheving: {
     attrs: { verdi: {} },
-    parseDOM: [{ tag: 'mark[data-farge]', getAttrs: (e) => ({ verdi: e.dataset.farge }) }],
+    parseDOM: [
+      { tag: 'mark[data-farge]', getAttrs: egenFarge },
+      { tag: 'mark', attrs: { verdi: uthevinger[0]?.verdi } },
+    ],
     toDOM: (m) => [
       'mark',
       { 'data-farge': m.attrs.verdi, style: `background:${m.attrs.verdi}` },
@@ -105,7 +129,12 @@ const marks = {
     ],
   },
   fet: {
-    parseDOM: [{ tag: 'strong' }, { tag: 'b' }, { style: 'font-weight=bold' }],
+    parseDOM: [
+      { tag: 'strong' },
+      // Google Dokumenter pakker alt inn i en <b> som ikke er fet.
+      { tag: 'b', getAttrs: (b) => !/^(normal|[1-5]00)$/.test(b.style.fontWeight) && null },
+      { style: 'font-weight', getAttrs: (v) => /^(bold(er)?|[6-9]00)$/.test(v) && null },
+    ],
     toDOM: () => ['strong', 0],
   },
   kursiv: {
@@ -113,10 +142,15 @@ const marks = {
     toDOM: () => ['em', 0],
   },
   gjennomstreket: {
-    parseDOM: [{ tag: 's' }, { tag: 'del' }, { style: 'text-decoration=line-through' }],
+    parseDOM: [
+      { tag: 's' },
+      { tag: 'del' },
+      { style: 'text-decoration=line-through' },
+      { style: 'text-decoration-line=line-through' },
+    ],
     toDOM: () => ['s', 0],
   },
-  kode: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
+  kode: { code: true, parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
 } satisfies Record<string, MarkSpec>;
 
 export const skjema = new Schema<keyof typeof nodes, keyof typeof marks>({ nodes, marks });

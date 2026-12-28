@@ -67,7 +67,8 @@ Feil vises der de oppstår, med hva som skjedde og hva brukeren kan gjøre.
 
 ## Flater
 
-- Verktøylinjen er én rad. Grupper skilles med luft eller en tynn strek, ikke bokser.
+- Verktøylinjen er én rad. Grupper skilles med luft eller en tynn strek, ikke bokser. Verktøyene står fast; det som ikke gjelder, er grått.
+- På smal skjerm ligger verktøyene nederst, innenfor rekkevidde av tommelen og rett over skjermtastaturet.
 - Arket har skarpe hjørner. Bare ting man trykker på, og flater som svever, er avrundet.
 - Stor bilderedigering får `data-flate="bilde"`, som gir mørkt underlag. Verktøylinjer oppå den får `data-flate="lys"`.
 - Trykkflater vokser automatisk til 44 px ved berøring.

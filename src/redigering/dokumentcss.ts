@@ -17,6 +17,11 @@ const skriftCss = (s: Tekststil) => ({
   'letter-spacing': `${s.sperring}em`,
 });
 
+/** Bredden til teksten, eller plassen skjermen har i sammenhengende visning. */
+const plass = (bredde: number) => `min(${bredde}pt, var(--plass, ${bredde}pt))`;
+const IARK = '[data-modus="ark"]';
+const ISKRIVING = '[data-modus="skriving"]';
+
 const avsnitt = (s: Tekststil) => ({
   ...skriftCss(s),
   margin: `${s.luftFor}pt 0 ${s.luftEtter}pt`,
@@ -78,13 +83,12 @@ export const dokumentcss = [
     padding: `0 0 ${tekststiler.kommentar.luftEtter}pt ${liste.innrykk}pt`,
   }),
   // Luften etter den siste kommentaren på et ark regnes ikke med i høyden.
-  regel('.dokument .kommentarer li:is(:last-child, :has(+ li > .arkskille))', {
-    'padding-bottom': 0,
-  }),
+  regel('.dokument .kommentarer li:last-child', { 'padding-bottom': 0 }),
+  regel(`${IARK} .dokument .kommentarer li:has(+ li > .arkskille)`, { 'padding-bottom': 0 }),
   regel('.dokument .kommentarer .arkskille, .dokument .kommentarer figcaption', {
     'margin-left': `-${liste.innrykk}pt`,
   }),
-  regel('.dokument .arkskille + figcaption', { 'padding-top': 0 }),
+  regel(`${IARK} .dokument .arkskille + figcaption`, { 'padding-top': 0 }),
   regel('.dokument .nummer', {
     position: 'absolute',
     left: 0,
@@ -97,17 +101,25 @@ export const dokumentcss = [
     'text-align': 'center',
   }),
   // Liggende ark er bredere enn stående og ligger midtstilt over og under dem.
-  regel('.dokument', { width: `${STAENDE}pt` }),
+  regel('.dokument', { width: plass(STAENDE) }),
   regel('.dokument [data-retning="liggende"]', {
-    width: `${LIGGENDE}pt`,
-    'margin-left': `${(STAENDE - LIGGENDE) / 2}pt`,
+    width: plass(LIGGENDE),
+    'margin-left': `calc((${plass(STAENDE)} - ${plass(LIGGENDE)}) / 2)`,
   }),
   // Margene rundt et sideskift skal ikke legges til høyden ombrytingen har regnet ut.
   regel('.dokument .arkskille', { display: 'block', 'user-select': 'none' }),
-  regel('.dokument > :has(+ .arkskille), .dokument > :has(+ hr + .arkskille)', {
+  regel(`${IARK} .dokument > :is(:has(+ .arkskille), :has(+ hr + .arkskille))`, {
     'margin-bottom': 0,
   }),
+  // Uten ark finnes det ingen skiller, og bildene følger bredden på skjermen.
+  regel(`${ISKRIVING} .dokument :is(.arkskille, li > .arkskille + figcaption)`, {
+    display: 'none',
+  }),
+  regel(`${ISKRIVING} .dokument svg.tegning`, {
+    'max-width': '100%',
+    height: 'auto !important',
+  }),
   regel('.dokument hr', { height: 0, margin: 0, border: 0 }),
-  regel('.dokument > .arkskille + *', { 'margin-top': 0 }),
+  regel(`${IARK} .dokument > .arkskille + *`, { 'margin-top': 0 }),
   regel('.dokument > :first-child', { 'margin-top': 0 }),
 ].join('\n');
