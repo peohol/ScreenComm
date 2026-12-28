@@ -222,7 +222,7 @@ test('lupen viser punktet en nummermarkør peker på, og ikke markøren', async 
     return sikte;
   };
   const ny = await draMedLupe({ x: 300, y: 300 }, { x: 420, y: 340 });
-  expect(ny).toEqual(naer(420, 340, 2));
+  expect(ny).toEqual(naer(420, 340, 0));
   await page.keyboard.press('Escape');
   // Flyttet ut over kanten blir den stående på bildet.
   const flyttet = await draMedLupe(ny, { x: -5, y: 400 });

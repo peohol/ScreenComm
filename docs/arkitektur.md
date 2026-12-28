@@ -46,13 +46,16 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | vise verktøy for det som er valgt | en `Verktoyrad` på plassen til `Tekstverktoy` i `App.tsx`. Det som ikke får plass, havner i «Mer» etter `viktighet` |
 | si noe kort til brukeren | `beskjed.vis` (`src/kommandoer/beskjed.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
-| legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. En nummermarkør er en `Markering` på linje med objektene, selv om den lagres blant kommentarene. Verktøylinje, tastatur, menyer og huskede valg følger etter |
+| legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. En nummermarkør er en `Markering` på linje med objektene, selv om den lagres blant kommentarene. `sikt` på begge sier hvilket punkt som registreres, så lupen viser det. Verktøylinje, tastatur, menyer og huskede valg følger etter |
 | endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler, og `punkt` er ett punkt på arket i kildepiksler, for nye streker og skrift |
 | dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Et bilde med forklaring lages med `bildeoppsett`, og teksten med `skrivTekst`. Et nytt format legges til i `src/ui/deling/formater.ts` og får sin visning i `Forhandsvisning.tsx` |
 | hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
 | vise eller endre kommentarer | `Kommentarliste` (`src/ui/kommentarer`), som både leses og skrives i. Uten `blokk` vises den uten arkskiller. Endringer ligger i `src/illustrasjon/kommentarer.ts` |
 | dra noe til en ny plass | `begynnDrag` (`src/ui/dra.ts`), og `Draknapp` for et håndtak som også har en meny |
+| åpne, lukke eller flytte utsnittet i den store redigeringsflaten | kommandoene i `src/kommandoer/storflate.ts`. `erStor` sier om et bilde er åpent, og `utsyn` (`src/illustrasjon/utsyn.ts`) har zoom og sted |
+| vise noe ved siden av bildet i begge visninger | `Bilde` (`src/ui/bilder`), som gir `Storflate` listen og knappene |
+| la en flate være grensen for lupen og den store flaten | `data-synsfelt` |
 | angre eller gjøre om | `angre` og `gjorOm` i `redigering/historikk.ts`, ikke dem fra ProseMirror. De holder bildet valgt |
 | vise dokumenttekst | `skriftstabel(familie)` som `font-family`, og `TABULATOR` som `tab-size` i em |
 
@@ -64,7 +67,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument, og `menybenk.tsx` viser menyene uten appen |
 | `e2e/*.spec.ts` | `npm run e2e` | Brukerreiser i det ferdige bygget |
 
-`src/test/testdokument.ts` er felles testdokument. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
+`src/test/testdokument.ts` er felles testdokument, og `src/test/tegning.ts` åpner et bilde og regner mellom kilde og skjerm uten appens egen omregning. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
 
 ## Beslutninger
 
@@ -83,6 +86,10 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 
 **Halvferdig lagres ikke.** Et drag er en ren funksjon fra punktene til en ny illustrasjon og meldes inn når det slippes. En ny tekstboks ligger i visningstilstanden til den har fått tekst. Dermed etterlater avbrutte forsøk ingenting i dokumentet eller historikken. Ferdig tekst går inn ved hvert tastetrykk.
+
+**Den store flaten er samme tegneflate.** `Tegneflate` tegner det `plass.ramme` sier. I dokumentet er det hele illustrasjonen, i stor flate et vindu mot kilden (`plassIUtsyn`). Zoom er derfor bare et annet vindu, og verktøy, håndtak og lupe vet ikke om det. Flaten ligger i nettleserens topplag, men er fortsatt inne i illustrasjonen i dokumentet. Tastatur, menyer, innliming og angring er dermed de samme, og flaten lukkes av seg selv når utvalget forlater bildet.
+
+**Lupen viser det som blir registrert.** Den spør draget om punktet (`Gest.sikt`), ikke pekeren, så låst retning og avstanden fra midten av et håndtak er regnet med. Den tegner de samme elementene som bildet, uten markøren som ellers ville dekket punktet. Ved berøring kommer den av seg selv, fordi fingeren dekker målet.
 
 **En kommentar kan stå uten tekst.** Den er i dokumentet fra klikket, så brukeren kan sette flere markører først og forklare dem etterpå. Escape fjerner den derfor ikke, men Ctrl+Z i et tomt felt gjør det. Markøren og teksten er ett objekt og slettes og angres samlet.
 
