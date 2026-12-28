@@ -122,6 +122,8 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Økten eier det åpne dokumentet.** `Okt` har id, tittel, revisjon og bildene. Redigeringen kobles på med `koble`, melder `endret`, og blir spurt om innholdet først når det skal lagres. Dokumentet byttes aldri ut før det som står på arket er bekreftet lagret, eller brukeren har valgt å forkaste det.
 
+**En feil i grensesnittet tar ikke med seg arbeidet.** Økten lever utenfor React. Stopper en komponent, lagrer `Feilgrense` det som står på arket, sier om det lyktes, og tilbyr ny lasting og arbeidsfil.
+
 **Bilder ryddes uten å spørre fanene.** Lageret fjerner bilder ingen dokumenter viser til. Økten holder alle bilder i minnet til dokumentet lukkes, så angring virker, og neste lagring legger bildet tilbake.
 
 **Arbeidsfilen har kontrollsummer.** `.screencomm` er en ZIP med dokumentet og originalene, beskrevet i `src/lagring/arbeidsfil.ts`. En skadet fil avvises i stedet for å åpnes med feil innhold. Import gir alltid et nytt dokument.

@@ -59,7 +59,7 @@ export function Verktoytips() {
 
   useLayoutEffect(() => {
     const e = flate.current;
-    if (!e || !mal?.isConnected) return;
+    if (!e?.isConnected || !mal?.isConnected) return;
     e.showPopover();
     const { offsetWidth: bredde, offsetHeight: hoyde } = e;
     const knapp = ankerrekt(mal);
