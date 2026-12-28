@@ -3,11 +3,18 @@ const filer = import.meta.glob<string>('../design/ikoner/svg/*.svg', {
   import: 'default',
   eager: true,
 });
+const svg = new Map(
+  Object.entries(filer).map(([sti, innhold]) => [sti.replace(/^.*\/|\.svg$/g, ''), innhold]),
+);
 
-/** Ikonene er appens egne filer og settes inn direkte, slik at fargene følger tilstanden. */
-export function Ikon({ navn }: { navn: string }) {
-  const svg = filer[`../design/ikoner/svg/${navn}.svg`];
-  if (!svg) throw new Error(`Fant ikke ikonet ${navn}`);
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: egne filer fra bygget, aldri brukerdata
-  return <span className="ikon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
+/** Navnet er filnavnet i src/design/ikoner/svg/. Knappen rundt har den tilgjengelige teksten. */
+export function Ikon({ navn, liten = false }: { navn: string; liten?: boolean }) {
+  return (
+    <span
+      className={liten ? 'ikon ikon-liten' : 'ikon'}
+      aria-hidden="true"
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: egne SVG-filer fra bygget
+      dangerouslySetInnerHTML={{ __html: svg.get(navn) ?? '' }}
+    />
+  );
 }
