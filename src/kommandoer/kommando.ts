@@ -13,6 +13,10 @@ export interface Kommando {
   ikon: string;
   /** I ProseMirrors form, for eksempel 'Mod-Shift-z'. Den første vises i verktøytips. */
   snarveier?: readonly string[];
+  /** Det brukeren kan skrive i teksten for å få det samme, for eksempel '# '. Vises i menyer. */
+  skriv?: string;
+  /** Sletter noe. Vises i advarselsfarge. */
+  fare?: true;
   /** Utfører handlingen. Kalles uten `dispatch` for å finne ut om den er tilgjengelig. */
   utfor: Command;
   /** Om handlingen er slått på der markøren står, for eksempel fet. */

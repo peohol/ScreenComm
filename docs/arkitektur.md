@@ -41,6 +41,8 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | kopiere noe i en illustrasjon | `medNyeIder`. Kopieres hele illustrasjonen, skjer det av seg selv |
 | lese dokumentet, numre eller arkene mens det redigeres | `Redaktor.avledet`, som alltid er oppdatert, og `Redaktor.lytt` |
 | legge til en handling | en fil i `src/kommandoer`, tatt med i `register.ts` |
+| vise en meny, et felt eller et verktøytips over siden | `Menyknapp`, `Meny` eller `Sprettflate` i `src/ui`, og `data-tips`. De tar seg av plassering, tastatur, fokus og smal skjerm |
+| gi noe egne valg ved høyreklikk | en `Kontekstkilde` (`src/kommandoer/kontekst.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler |
 | dele noe | `klargjorForDeling`, og tegn elementene i `Ombryting.ark` eller `tegnIllustrasjon`. Bilder hentes bare fra `Delingsgrunnlag.bilde` |
