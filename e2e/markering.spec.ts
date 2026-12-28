@@ -136,11 +136,6 @@ test('høyreklikk og menytasten gir valgene for markeringen', async ({ page }) =
   await expect(valg('Slett bilde')).toHaveCount(0);
   await valg('Dupliser').press('Enter');
   await expect(page.locator('.objekt')).toHaveCount(2);
-  // Kopien er fortsatt valgt når menyen er lukket, så tastaturet virker videre på den.
-  await page.keyboard.press('ControlOrMeta+d');
-  await expect(page.locator('.objekt')).toHaveCount(3);
-  await page.keyboard.press('Delete');
-  await expect(page.locator('.objekt')).toHaveCount(2);
 
   const boks = await page.locator('.objekt').first().boundingBox();
   if (!boks) throw new Error('Mangler boks');
@@ -153,6 +148,54 @@ test('høyreklikk og menytasten gir valgene for markeringen', async ({ page }) =
   if (!bilde) throw new Error('Mangler bilde');
   await page.mouse.click(bilde.x + 5, bilde.y + 5, { button: 'right' });
   await expect(valg('Slett bilde')).toBeVisible();
+});
+
+test('markeringen er fortsatt valgt når en meny eller et vindu gir fokus tilbake', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await limInnBilde(page, 1600, 900);
+  await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+  await pek(page, [0.2, 0.3], [0.5, 0.5]);
+  await page.keyboard.type('Tekst en');
+  await page.keyboard.press('Escape');
+  const valgt = page.locator('.objekt[data-valgt]');
+  const vindu = page.getByRole('dialog');
+  const meny = page.getByRole('menu');
+
+  for (const [navn, apneOgLukk] of Object.entries({
+    'Valg i menyen': async () => {
+      await page.keyboard.press('ContextMenu');
+      await page.getByRole('menuitem', { name: 'Dupliser' }).press('Enter');
+      await expect(page.locator('.objekt')).toHaveCount(2);
+    },
+    'Escape i menyen': async () => {
+      await page.keyboard.press('ContextMenu');
+      await expect(page.getByRole('menuitem').first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(meny).toBeHidden();
+    },
+    'Escape i eksportvinduet': async () => {
+      await page.getByRole('button', { name: 'Eksporter', exact: true }).click();
+      await expect(vindu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(vindu).toBeHidden();
+    },
+    'Lukk i eksportvinduet': async () => {
+      await page.getByRole('button', { name: 'Eksporter', exact: true }).click();
+      await vindu.getByRole('button', { name: 'Lukk' }).click();
+      await expect(vindu).toBeHidden();
+    },
+  })) {
+    await apneOgLukk();
+    await expect(page.locator('.dokument'), navn).toBeFocused();
+    // Nettleseren melder fra om en ny markør først en stund etter at fokus er flyttet.
+    await page.waitForTimeout(60);
+    await expect(valgt, navn).toHaveCount(1);
+  }
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.objekt')).toHaveCount(1);
 });
 
 test.describe('smal skjerm', () => {

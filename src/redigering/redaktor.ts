@@ -19,6 +19,7 @@ import { angrevern } from './angrevern';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
 import { flyttIllustrasjon, unikeIder } from './flytting';
+import { fokusvern } from './fokusvern';
 import {
   type Angretrinn,
   angretrinn,
@@ -101,6 +102,7 @@ export class Redaktor {
         }),
       }),
       angrevern,
+      fokusvern,
       history(),
       angretrinn,
       plassholdere,
@@ -141,7 +143,6 @@ export class Redaktor {
         clipboardParser: this.#utklipp.parser,
         handlePaste: (_, hendelse, utsnitt) => this.#limInn(hendelse, utsnitt),
         handleScrollToSelection: rullTilIllustrasjon,
-        handleDOMEvents: { focus: beholdBildevalget },
       },
     );
     this.#visning = visning;
@@ -337,15 +338,6 @@ export class Redaktor {
       }
     });
   }
-}
-
-/**
- * Når fokus kommer tilbake fra en meny, setter nettleseren en skrivemarkør, og ProseMirror ville
- * tatt den for et nytt valg. `focus` merker bildet på siden igjen før den leser utvalget.
- */
-function beholdBildevalget(visning: EditorView): boolean {
-  if (visning.state.selection instanceof NodeSelection) visning.focus();
-  return false;
 }
 
 /** Bildet tegnes rett etter at ProseMirror er ferdig, så høyden er først kjent da. */
