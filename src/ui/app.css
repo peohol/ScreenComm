@@ -5,17 +5,42 @@ body {
   font-family: var(--skrift-ui);
 }
 
-.verktoylinje {
+.topp {
   position: sticky;
   z-index: var(--lag-linje);
   inset-block-start: 0;
+}
+
+.verktoylinje {
   display: flex;
   align-items: center;
-  gap: var(--luft-1);
+  gap: var(--luft-4);
   block-size: var(--verktoylinje);
   padding-inline: var(--luft-4);
   background: var(--flate);
   border-block-end: 1px solid var(--strek);
+}
+
+.verktoy {
+  display: flex;
+  gap: var(--luft-1);
+}
+
+@media (max-width: 40rem) {
+  /* Dokumentet øverst og verktøyene under. Alt på én rad ville dekket tittelen. */
+  .verktoylinje {
+    flex-wrap: wrap;
+    gap: 0;
+    block-size: auto;
+  }
+
+  .verktoylinje > * {
+    flex: 1 0 100%;
+  }
+
+  .verktoy {
+    overflow-x: auto;
+  }
 }
 
 .knapp {

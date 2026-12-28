@@ -72,6 +72,15 @@ test('verktøytipset viser navn og snarvei', async ({ page }) => {
   await expect(page.locator('.verktoytips')).toBeHidden();
 });
 
+test('verktøytipset kommer ikke når pekeren bare passerer', async ({ page }) => {
+  await vis(page);
+  await page.getByRole('button', { name: 'Stil' }).hover();
+  await page.mouse.move(600, 500);
+  // Lenger enn ventetiden i Verktoytips.tsx.
+  await page.waitForTimeout(600);
+  await expect(page.locator('.verktoytips')).toBeHidden();
+});
+
 test('på smal skjerm er menyen et ark nederst', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await vis(page);

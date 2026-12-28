@@ -13,9 +13,12 @@ export function Verktoytips() {
   useEffect(() => {
     let ventetid: ReturnType<typeof setTimeout> | undefined;
     let vist: HTMLElement | null = null;
+    /** Knappen pekeren er over, også mens tipset venter. */
+    let under: HTMLElement | null = null;
     const vis = (e: HTMLElement | null) => {
       clearTimeout(ventetid);
       vist = e;
+      under = e;
       settMal(e);
     };
     const finn = (e: EventTarget | null) => {
@@ -28,11 +31,12 @@ export function Verktoytips() {
       'pointerover',
       ({ target, pointerType }) => {
         const treff = pointerType === 'mouse' ? finn(target) : null;
-        if (treff === vist) return;
+        if (treff === under) return;
         // Når ett tips allerede vises, kommer det neste uten å vente.
         if (!treff || vist) vis(treff);
         else {
           clearTimeout(ventetid);
+          under = treff;
           ventetid = setTimeout(() => vis(treff), VENT);
         }
       },

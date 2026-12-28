@@ -81,7 +81,13 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området. Eksportene får aldri tilgang til originalen. Feiler klargjøringen, stopper delingen.
 
-**Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje.
+**Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje. Har fanen ingen egne endringer, viser den det nyeste av seg selv.
+
+**Økten eier det åpne dokumentet.** `Okt` har id, tittel, revisjon og bildene. Redigeringen kobles på med `koble`, melder `endret`, og blir spurt om innholdet først når det skal lagres. Dokumentet byttes aldri ut før det som står på arket er bekreftet lagret, eller brukeren har valgt å forkaste det.
+
+**Bilder ryddes uten å spørre fanene.** Lageret fjerner bilder ingen dokumenter viser til. Økten holder alle bilder i minnet til dokumentet lukkes, så angring virker, og neste lagring legger bildet tilbake.
+
+**Arbeidsfilen har kontrollsummer.** `.screencomm` er en ZIP med dokumentet og originalene, beskrevet i `src/lagring/arbeidsfil.ts`. En skadet fil avvises i stedet for å åpnes med feil innhold. Import gir alltid et nytt dokument.
 
 ## Utrulling
 
