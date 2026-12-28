@@ -1,8 +1,14 @@
+import type { CSSProperties } from 'react';
 import type { Illustrasjon as Data } from '../dokument/skjema';
+import { heleBildet } from '../geometri/beskjaering';
+import { type Illustrasjonsplass, illustrasjonsplass } from '../geometri/plass';
+import { synlighet } from '../geometri/synlighet';
 import type { Ark } from '../gjengivelse/ombryting';
 import { arkskille } from '../redigering/avledet';
 import type { Redaktor } from '../redigering/redaktor';
+import { Storrelseshaandtak } from './Storrelse';
 import { Tegneflate } from './Tegneflate';
+import { aktivIllustrasjon, tegningAv } from './tilstand';
 
 /** Bildet med markeringer, og kommentarlisten under. Størrelsen bestemmes av ombrytingen. */
 export function Illustrasjon({
@@ -21,6 +27,9 @@ export function Illustrasjon({
   const synlig = synlighet.get(data.id)?.synlig;
   if (!plass || !synlig) return null;
   const nummer = nummerering.bilder.get(data.id);
+  const beskjaerer =
+    aktivIllustrasjon(redaktor.tilstand)?.id === data.id && tegningAv(redaktor.tilstand).beskjaerer;
+  const vist = beskjaerer ? plassForHele(data, plass) : plass;
 
   /** Hele listen, med bildeteksten, begynner på neste ark når ingenting av den får plass. */
   const listestart = ({ start }: Ark) =>
@@ -34,7 +43,24 @@ export function Illustrasjon({
 
   return (
     <>
-      <Tegneflate {...{ data, plass, redaktor, bildeadresse }} navn={`Bilde ${nummer}`} />
+      <div
+        className="bildeplass"
+        data-beskjaerer={beskjaerer || undefined}
+        style={{ '--sideforhold': vist.ramme.bredde / vist.ramme.hoyde } as CSSProperties}
+      >
+        {beskjaerer && (
+          <div
+            className="bildets-plass"
+            style={{
+              width: `${plass.bredde}pt`,
+              aspectRatio: `${plass.ramme.bredde} / ${plass.ramme.hoyde}`,
+            }}
+          />
+        )}
+        <Tegneflate {...{ data, redaktor, bildeadresse }} plass={vist} navn={`Bilde ${nummer}`}>
+          {(sted) => <Storrelseshaandtak {...{ data, plass, redaktor, sted }} />}
+        </Tegneflate>
+      </div>
       {synlig.kommentarer.length > 0 && (
         <>
           {skilleForListe !== null && <Arkskille hoyde={skilleForListe} />}
@@ -65,6 +91,16 @@ export function Illustrasjon({
       )}
     </>
   );
+}
+
+/** Flaten under beskjæringen: hele originalen, med alt som er plassert rundt den. */
+function plassForHele(data: Data, { punkt, markorradius }: Illustrasjonsplass): Illustrasjonsplass {
+  const { synlig } = synlighet(
+    { ...data, beskjaering: heleBildet(data), visningsbredde: null },
+    [],
+  );
+  const uendelig = { bredde: Number.POSITIVE_INFINITY, hoyde: Number.POSITIVE_INFINITY };
+  return { ...illustrasjonsplass(synlig, uendelig), punkt, markorradius };
 }
 
 function Arkskille({ hoyde }: { hoyde: number }) {

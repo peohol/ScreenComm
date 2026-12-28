@@ -7,7 +7,7 @@ import { finnVerktoy, GRUNNUTSEENDE, reglerFor, VERKTOY } from './register';
 import type { Tegnegrunnlag } from './regler';
 import { lesbarTekstfarge, medTekst, NY_PEKER, type Tekstboks } from './tekstboks';
 
-const omgivelser = { punkt: 2, maaler: testmaaler };
+const omgivelser = { punkt: 2, original: { bredde: 1600, hoyde: 900 }, maaler: testmaaler };
 const grunnlag = (verktoy: string, laast = false): Tegnegrunnlag => ({
   ...omgivelser,
   id: 'ny',

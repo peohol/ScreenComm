@@ -12,6 +12,16 @@ export function flyttFokus(fra: HTMLElement | null, tilDokumentet: () => void) {
   });
 }
 
+/** Gjør en endring som kan flytte elementet til et annet ark, uten at det flytter seg på skjermen. */
+export function medStedIRo(element: HTMLElement | null, endre: () => void) {
+  const topp = element?.getBoundingClientRect().top ?? 0;
+  endre();
+  requestAnimationFrame(() => {
+    const flytting = (element?.getBoundingClientRect().top ?? topp) - topp;
+    if (Math.abs(flytting) >= 1) element?.closest('.skrivebord')?.scrollBy(0, flytting);
+  });
+}
+
 /** Tar vare på fokus når elementet forsvinner mens bildet blir stående. */
 export function useFokusTilDokumentet(element: RefObject<HTMLElement | null>, redaktor: Redaktor) {
   useLayoutEffect(() => {

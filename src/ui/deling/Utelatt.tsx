@@ -1,4 +1,5 @@
 import type { Skjultdel, Utelatelse } from '../../deling/utelatelser';
+import { forkort } from '../../dokument/forkort';
 import { Ikon } from '../Ikon';
 
 const NAVN: Record<Skjultdel['type'], string> = {
@@ -12,13 +13,8 @@ const NAVN: Record<Skjultdel['type'], string> = {
   utsnitt: 'Forstørret utsnitt',
 };
 
-const kort = (tekst: string) => {
-  const linje = tekst.replace(/\s+/g, ' ').trim();
-  return linje.length > 40 ? `${linje.slice(0, 39).trimEnd()}…` : linje;
-};
-
 function beskriv({ type, tekst, arsak, delvis }: Skjultdel): string {
-  const sitat = tekst?.trim() ? ` «${kort(tekst)}»` : '';
+  const sitat = tekst?.trim() ? ` «${forkort(tekst)}»` : '';
   const hvorfor = arsak === 'sladdet' ? 'truffet av sladd' : 'utenfor utsnittet';
   return `${NAVN[type]}${sitat}, ${delvis ? 'delvis ' : ''}${hvorfor}`;
 }

@@ -49,5 +49,17 @@ export const SPISSER: readonly (Valgmulighet<Utseende['spisser']> & { ikon: stri
   { verdi: 'begge', navn: 'Spiss i begge ender', ikon: 'pilspiss-begge' },
 ];
 
+/** Bredden på bildet som andel av tekstbredden. null er naturlig størrelse. */
+export const BILDESTORRELSER: readonly Valgmulighet<number | null>[] = [
+  { verdi: null, navn: 'Automatisk' },
+  ...[0.25, 0.5, 0.75, 1].map((verdi) => ({ verdi, navn: `${100 * verdi} % av bredden` })),
+];
+
 /** Egenskapene som samles bak én knapp, fordi de sjelden endres. */
-export const STREKVALG: readonly Egenskap[] = ['tykkelse', 'spisser', 'hjorneradius', 'dekkevne'];
+export const STREKVALG: readonly Egenskap[] = [
+  'tykkelse',
+  'spisser',
+  'hjorneradius',
+  'dekkevne',
+  'forbindelse',
+];

@@ -70,6 +70,7 @@ const nyBoks = (r: Redaktor): Objekt => {
     id: 'ny',
     illustrasjon: ill,
     punkt: 2,
+    original: ill.kildestorrelse,
     maaler: testmaaler,
     utseende: { ...GRUNNUTSEENDE, ...verktoy.standard },
     laast: false,

@@ -1,4 +1,5 @@
 import { tekstfarge } from '../../design/dokumentstil';
+import { forkort } from '../../dokument/forkort';
 import { nyId } from '../../dokument/lag';
 import { bunn, hoyre, mellom, senter } from '../../dokument/rekt';
 import type { ObjektAv, Peker, Punkt, Rekt } from '../../dokument/skjema';
@@ -107,8 +108,7 @@ const nypekerpunkt = ({ rekt, pekere }: Tekstboks, punkt: number): Punkt => {
 
 export const tekstboks: Objektregler<Tekstboks> = {
   navn: (o) => {
-    const [linje = ''] = o.tekst.trim().split('\n');
-    const kort = linje.length > 40 ? `${linje.slice(0, 40)}…` : linje;
+    const kort = forkort(o.tekst);
     return kort ? `Tekstboks «${kort}»` : 'Tekstboks';
   },
   verktoy: (o) => (o.pekere.length > 0 ? 'tekstboks-peker' : 'tekstboks'),

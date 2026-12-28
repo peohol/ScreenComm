@@ -1,4 +1,4 @@
-import type { Illustrasjon, Objekt, ObjektAv, Punkt } from '../../dokument/skjema';
+import type { Illustrasjon, Objekt, ObjektAv, Punkt, Storrelse } from '../../dokument/skjema';
 import type { Tekstmaaler } from '../../gjengivelse/tekstmaal';
 
 /** Det brukeren kan velge. Mål er i punkt på arket, slik at valget passer til alle bilder. */
@@ -13,12 +13,16 @@ export interface Utseende {
   hjorneradius: number;
   spisser: ObjektAv<'linje'>['spisser'];
   skriftstorrelse: number;
+  /** Om det går en strek fra et forstørret utsnitt til detaljen det viser. */
+  forbindelse: boolean;
 }
 export type Egenskap = keyof Utseende;
 
 export interface Omgivelser {
   /** Kildepiksler per punkt på arket, fra `Illustrasjonsplass`. */
   punkt: number;
+  /** Målene på originalbildet. */
+  original: Storrelse;
   maaler: Tekstmaaler;
 }
 
@@ -70,6 +74,8 @@ export interface Verktoy {
   klikk?: true;
   /** Et drag tegner alltid, også når det starter på det valgte objektet. */
   tegnerOver?: true;
+  /** Brukes av og til. Et nytt bilde begynner med verktøyet brukeren hadde før dette. */
+  engangs?: true;
   /**
    * Objektet draget har laget så langt, eller null når det er for lite. Kalles ved hver
    * bevegelse med alle punktene, så et avbrutt drag ikke har noe å rydde opp.

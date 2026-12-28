@@ -40,6 +40,7 @@ import { AnnenFane, type Avvist, Innsettingsfeil } from './innsettingsfeil';
 import { klikkUnder } from './klikkunder';
 import { type Innhold, tilNode } from './omforming';
 import { erIllustrasjon, skjema } from './skjema';
+import { sladdevern } from './sladdevern';
 import { tekstregler } from './tekstregler';
 import { illustrasjonerI, Utklipp, utenFilnavn } from './utklipp';
 
@@ -106,6 +107,7 @@ export class Redaktor {
       skrivUnder,
       klikkUnder,
       unikeIder,
+      sladdevern,
       bildeinnsetting((filer) => this.settInnBilder(filer)),
       avledet(valg.maaler),
     ];
@@ -309,7 +311,10 @@ export class Redaktor {
   async #settInnKopi(kopi: Slice): Promise<void> {
     this.avsluttTrinn();
     if (!(this.#tilstand.selection instanceof NodeSelection)) this.utfor(deleteSelection);
-    const settInn = (plass: string, utsnitt: Slice) => {
+    const { originaler, medSladder } = this.#utklipp.hent(kopi);
+    const settInn = (plass: string) => {
+      const sladder = sladderPerBilde(this.avledet.innhold.blokker);
+      const utsnitt = medSladder((bildeId) => sladder.get(bildeId) ?? []);
       const { content, openStart } = utsnitt;
       const bareBildet = content.childCount === 1 && openStart === 0 && content.firstChild;
       const tr = bareBildet
@@ -321,11 +326,11 @@ export class Redaktor {
     // I samme dokument finnes bildene allerede, og kopien settes inn uten å vente.
     const sammeDokument = this.#kopiertFra === this.#dokumentnummer;
     await this.#medPlass(this.#tilstand.selection.to, async (plass, gjelder) => {
-      if (sammeDokument) return settInn(plass, kopi);
+      if (sammeDokument) return settInn(plass);
       try {
-        const { utsnitt, originaler } = await this.#utklipp.forAnnetDokument(kopi);
-        await Promise.all(originaler.map((fil) => this.valg.leggTilBilde(fil)));
-        if (gjelder()) settInn(plass, utsnitt);
+        const filer = await originaler();
+        await Promise.all(filer.map((fil) => this.valg.leggTilBilde(fil)));
+        if (gjelder()) settInn(plass);
       } catch (feil) {
         this.valg.vedBildefeil?.(new Innsettingsfeil([{ filnavn: null, grunn: feil }]));
       }

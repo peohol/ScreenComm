@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { beskjaerer } from '../illustrasjon/beskjaering/handlinger';
 import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
@@ -19,6 +20,7 @@ import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
 import { useSmalSkjerm, useSynligFlate } from './skall';
 import { Tekstverktoy } from './Tekstverktoy';
+import { Beskjaeringslinje } from './tegning/Beskjaeringslinje';
 import { Tegnelinje } from './tegning/Tegnelinje';
 import { Verktoytips } from './Verktoytips';
 import { Visningsvalg } from './Visningsvalg';
@@ -86,7 +88,9 @@ function Arbeid({
         <Kommandoknapp kommando={kommandoer.angre} redaktor={redaktor} />
         <Kommandoknapp kommando={kommandoer.gjorOm} redaktor={redaktor} />
       </div>
-      {aktivIllustrasjon(redaktor.tilstand) ? (
+      {beskjaerer(redaktor.tilstand) ? (
+        <Beskjaeringslinje redaktor={redaktor} />
+      ) : aktivIllustrasjon(redaktor.tilstand) ? (
         <Tegnelinje redaktor={redaktor} />
       ) : (
         <Tekstverktoy redaktor={redaktor} smal={smal} />

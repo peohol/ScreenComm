@@ -44,6 +44,9 @@ export function snitt(a: Rekt, b: Rekt): Rekt | null {
 export const harPunkt = (r: Rekt, p: Punkt): boolean =>
   p.x >= r.x && p.x <= hoyre(r) && p.y >= r.y && p.y <= bunn(r);
 
+export const likeRekter = (a: Rekt, b: Rekt): boolean =>
+  a.x === b.x && a.y === b.y && a.bredde === b.bredde && a.hoyde === b.hoyde;
+
 /** Med litt slingringsmonn, fordi kantene kan være regnet ut med desimaltall. */
 export const harRekt = (ytre: Rekt, indre: Rekt): boolean => {
   const y = utvid(ytre, 1e-6);

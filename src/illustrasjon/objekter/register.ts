@@ -1,11 +1,12 @@
 import { farger } from '../../design/dokumentstil';
 import type { Objekt, Objekttype } from '../../dokument/skjema';
-import { sladd, utsnitt } from './flater';
 import { ellipse, formverktoyene, rektangel } from './former';
 import { frihand, pennverktoyene } from './frihand';
 import { linje, linjeverktoyene } from './linje';
 import type { Objektregler, Utseende, Verktoy } from './regler';
+import { sladd, sladdeverktoyet } from './sladd';
 import { tekstboks, tekstboksverktoyene } from './tekstboks';
+import { utsnitt, utsnittsverktoyet } from './utsnitt';
 
 /** Verktøyene i den rekkefølgen de står i linjen. Det første er klart ved aller første bilde. */
 export const VERKTOY: readonly [Verktoy, ...Verktoy[]] = [
@@ -13,6 +14,8 @@ export const VERKTOY: readonly [Verktoy, ...Verktoy[]] = [
   ...linjeverktoyene,
   ...formverktoyene,
   ...pennverktoyene,
+  utsnittsverktoyet,
+  sladdeverktoyet,
 ];
 
 const REGLER: { [T in Objekttype]: Objektregler<Extract<Objekt, { type: T }>> } = {
@@ -40,4 +43,5 @@ export const GRUNNUTSEENDE: Utseende = {
   hjorneradius: 4,
   spisser: 'slutt',
   skriftstorrelse: 11,
+  forbindelse: true,
 };
