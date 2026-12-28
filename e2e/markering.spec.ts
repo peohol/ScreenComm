@@ -193,8 +193,12 @@ test.describe('smal skjerm', () => {
 
     await page.getByRole('button', { name: 'Farge på ramme og peker' }).tap();
     await page.getByRole('menuitemradio', { name: 'Blå' }).tap();
-    await expect(page.locator('.tegning')).toContainText('Mer luft');
-    await expect(page.locator('.objekt')).toHaveCount(1);
+    // Fargen kan byttes midt i skrivingen.
+    await expect(page.locator('.tekstfelt')).toBeFocused();
+    await page.keyboard.type(' her');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tegning')).toContainText('Mer luft her');
+    await expect(page.locator('.tegning path[stroke="#1F66E5" i]').first()).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       412,
     );
