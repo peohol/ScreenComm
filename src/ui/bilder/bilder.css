@@ -61,6 +61,21 @@
   scale: calc(1 / var(--visningszoom, 1));
 }
 
+/* Uten plass i margen svever håndtaket over hjørnet av bildet, bare når bildet er valgt. */
+@media (max-width: 48rem) {
+  .drahandtak {
+    inset-inline: 0 auto;
+    translate: 0 -50%;
+    background: var(--flate);
+    box-shadow: var(--skygge-meny);
+    pointer-events: none;
+
+    figure:has(> .tegning[data-valgt]) > & {
+      pointer-events: auto;
+    }
+  }
+}
+
 /* Viser hvor et bilde som dras eller slippes, havner. */
 .slippmerke {
   position: fixed;

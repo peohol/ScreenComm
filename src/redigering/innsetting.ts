@@ -105,11 +105,17 @@ export const plassholdere = new Plugin<Plasser>({
       const hendelse: Hendelse | undefined = tr.getMeta(nokkel);
       const urort = !tr.docChanged && etter.selection.eq(for_.selection);
       if (!hendelse && (urort || forrige.size === 0)) return forrige;
+      const fylt = hendelse && forrige.get(hendelse.id);
+      let etterFylt = false;
       const plasser = new Map(
-        [...forrige].map(([id, { pos, velg }]) => [
-          id,
-          { pos: tr.mapping.map(pos, -1), velg: velg && urort },
-        ]),
+        [...forrige].map(([id, plass]): [string, Plass] => {
+          etterFylt ||= id === hendelse?.id;
+          // Limes flere bilder inn før det første er klart, kommer de etter hverandre.
+          if (hendelse?.plass && etterFylt && plass.pos === fylt?.pos) {
+            return [id, { ...plass, pos: hendelse.plass.pos }];
+          }
+          return [id, { pos: tr.mapping.map(plass.pos, -1), velg: plass.velg && urort }];
+        }),
       );
       if (hendelse?.plass === null) plasser.delete(hendelse.id);
       else if (hendelse) plasser.set(hendelse.id, hendelse.plass);
@@ -162,7 +168,7 @@ export function fyllPlass(state: EditorState, id: string, node: Node): Transacti
 export function fyllPlassMedUtsnitt(state: EditorState, id: string, utsnitt: Slice): Transaction {
   const { pos } = finnPlass(state, id);
   const tr = state.tr.replaceRange(pos, pos, utsnitt).scrollIntoView();
-  return closeHistory(tr).setMeta(nokkel, { id, plass: null } satisfies Hendelse);
+  return tr.setMeta(nokkel, { id, plass: null } satisfies Hendelse);
 }
 
 type SettInn = (filer: readonly File[]) => Promise<void>;

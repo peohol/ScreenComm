@@ -1,6 +1,6 @@
-import { finnIllustrasjon } from '../redigering/historikk';
-import type { Redaktor } from '../redigering/redaktor';
-import { type Grense, naermesteGrense, Slippmerke } from '../redigering/slippsted';
+import { finnIllustrasjon } from '../../redigering/historikk';
+import type { Redaktor } from '../../redigering/redaktor';
+import { type Grense, naermesteGrense, Slippmerke } from '../../redigering/slippsted';
 
 /** Så langt pekeren må flyttes før det er et drag og ikke et klikk. */
 const TERSKEL = 4;

@@ -1,4 +1,3 @@
-import './bilder.css';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal } from '../gjengivelse/ombryting';
@@ -8,6 +7,7 @@ import type { Festelager } from '../illustrasjon/visning';
 import { ARKLUFT } from '../redigering/avledet';
 import { dokumentcss } from '../redigering/dokumentcss';
 import type { Redaktor } from '../redigering/redaktor';
+import { Drahandtak } from './bilder/Drahandtak';
 
 const BREDDE = arkmaal('liggende').bredde;
 
@@ -64,7 +64,10 @@ export function Skriveflate({
         const data = innhold.blokker[blokk];
         if (data?.type !== 'illustrasjon') return null;
         return createPortal(
-          <Illustrasjon {...{ data, blokk, valgt, redaktor, maaler, bildeadresse }} />,
+          <>
+            <Drahandtak id={id} redaktor={redaktor} />
+            <Illustrasjon {...{ data, blokk, valgt, redaktor, maaler, bildeadresse }} />
+          </>,
           sted,
           id,
         );

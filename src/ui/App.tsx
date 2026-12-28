@@ -1,42 +1,66 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
-import { nyttDokument } from '../dokument/lag';
+import { filnavn } from '../dokument/tittel';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
+import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
+import { type Handlinger, useHandlinger } from './dokumenter/bruk';
+import { Dokumentlinje } from './dokumenter/Dokumentlinje';
+import { Varsel } from './dokumenter/Varsel';
 import { Knapp, Kommandoknapp } from './Knapp';
-import { minnebilder } from './minnebilder';
+import { kobleOkt } from './kobling';
+import { lastNed } from './lastNed';
 import { Skriveflate } from './Skriveflate';
 
-async function start() {
-  const maaler = new Tekstmaaler(await lastFonter());
-  const bilder = minnebilder();
+async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['visFeil']) {
+  // Vent på dokumentet, så brukeren aldri begynner på et ark som blir byttet ut.
+  const [fonter] = await Promise.all([lastFonter(), klar]);
+  const maaler = new Tekstmaaler(fonter);
   const fester = new Festelager();
   const redaktor = new Redaktor(
-    { maaler, snarveier, illustrasjonsvisning: fester.lagVisning, ...bilder },
-    nyttDokument(),
+    {
+      maaler,
+      snarveier,
+      vedBildefeil,
+      illustrasjonsvisning: fester.lagVisning,
+      leggTilBilde: (blob) => okt.leggTilBilde(blob),
+      bildeadresse: (id) => okt.bildeadresse(id),
+      hentOriginal: (id) => okt.hentOriginal(id),
+    },
+    okt.aktivt(),
   );
-  return { maaler, bilder, fester, redaktor };
+  return { maaler, fester, redaktor };
 }
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
 
-export function App() {
+/** @param klar innfris når økten har åpnet det forrige dokumentet. */
+export function App({ okt, klar }: { okt: Okt; klar: Promise<void> }) {
   const [flate, settFlate] = useState<Arbeidsflate | null>(null);
+  const handlinger = useHandlinger(okt);
+  const { visFeil } = handlinger;
   useEffect(() => {
     let aktiv = true;
-    start().then((f) => aktiv && settFlate(f));
+    start(okt, klar, visFeil).then((f) => aktiv && settFlate(f));
     return () => {
       aktiv = false;
     };
-  }, []);
-  return flate && <Arbeid {...flate} />;
+  }, [okt, klar, visFeil]);
+  return flate && <Arbeid {...flate} okt={okt} handlinger={handlinger} />;
 }
 
-function Arbeid({ maaler, bilder, fester, redaktor }: Arbeidsflate) {
+function Arbeid({
+  maaler,
+  fester,
+  redaktor,
+  okt,
+  handlinger,
+}: Arbeidsflate & { okt: Okt; handlinger: Handlinger }) {
   useSyncExternalStore(redaktor.lytt, () => redaktor.tilstand);
+  useEffect(() => kobleOkt(okt, redaktor), [okt, redaktor]);
 
   const eksporter = async () => {
     // Eksporten er stor og hentes først når den trengs.
@@ -44,26 +68,38 @@ function Arbeid({ maaler, bilder, fester, redaktor }: Arbeidsflate) {
       import('../deling/klargjoring'),
       import('../deling/pdf'),
     ]);
-    const dokument = { ...nyttDokument(), ...redaktor.avledet.innhold };
-    const grunnlag = await klargjorForDeling(dokument, bilder.hentOriginal, maaler);
-    const pdf = await lagPdf(grunnlag, maaler.fonter);
-    const lenke = document.createElement('a');
-    lenke.href = URL.createObjectURL(new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
-    lenke.download = `${dokument.tittel || 'Uten tittel'}.pdf`;
-    lenke.click();
-    setTimeout(() => URL.revokeObjectURL(lenke.href), 60_000);
+    const dokument = okt.aktivt();
+    const pdf = await lagPdf(
+      await klargjorForDeling(dokument, (id) => okt.hentOriginal(id), maaler),
+      maaler.fonter,
+    );
+    const fil = new Blob([new Uint8Array(pdf)], { type: 'application/pdf' });
+    lastNed(fil, filnavn(dokument.tittel, 'pdf'));
   };
 
   return (
     <>
-      <div className="verktoylinje" role="toolbar" aria-label="Verktøy">
-        {Object.values(kommandoer).map((k) => (
-          <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
-        ))}
-        <Knapp navn="Eksporter PDF" ikon="pdf" vedKlikk={eksporter} />
-      </div>
+      <header className="topp">
+        <div className="verktoylinje">
+          <Dokumentlinje okt={okt} handlinger={handlinger} />
+          <div className="verktoy" role="toolbar" aria-label="Verktøy">
+            {Object.values(kommandoer).map((k) => (
+              <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
+            ))}
+            <Knapp
+              navn="Eksporter PDF"
+              ikon="pdf"
+              vedKlikk={() => void handlinger.utfor(eksporter)}
+            />
+          </div>
+        </div>
+        <Varsel okt={okt} handlinger={handlinger} />
+      </header>
       <main className="skrivebord">
-        <Skriveflate {...{ redaktor, fester, maaler }} bildeadresse={bilder.bildeadresse} />
+        <Skriveflate
+          {...{ redaktor, fester, maaler }}
+          bildeadresse={(id) => okt.bildeadresse(id)}
+        />
       </main>
     </>
   );

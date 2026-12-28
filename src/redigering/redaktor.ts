@@ -12,6 +12,7 @@ import {
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view';
 import { nyId, nyIllustrasjon } from '../dokument/lag';
 import type { Illustrasjon, Storrelse } from '../dokument/skjema';
+import { sladderPerBilde } from '../geometri/synlighet';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
@@ -27,24 +28,18 @@ import {
   skrivUnder,
   slippPlass,
 } from './innsetting';
+import { AnnenFane, type Avvist, Innsettingsfeil } from './innsettingsfeil';
 import { klikkUnder } from './klikkunder';
 import { type Innhold, tilNode } from './omforming';
 import { erIllustrasjon, skjema } from './skjema';
-import { illustrasjonerI, medBilder, Utklipp, utenFilnavn } from './utklipp';
+import { illustrasjonerI, Utklipp, utenFilnavn } from './utklipp';
 
 export interface Bildetilgang {
-  /** Kontrollerer og tar vare på bildet. Avviser med en forklaring brukeren kan lese. */
+  /** Kontrollerer og tar vare på bildet. Samme fil gir alltid samme id. */
   leggTilBilde: (blob: Blob) => Promise<{ id: string; storrelse: Storrelse }>;
   /** Adressen (blob:) bildet kan vises fra. */
   bildeadresse: (bildeId: string) => string;
   hentOriginal: (bildeId: string) => Promise<Blob>;
-}
-
-/** Noe som ikke ble satt inn, med en forklaring brukeren kan lese. */
-export interface Avvist {
-  /** Null når det ikke kom fra en fil. */
-  filnavn: string | null;
-  grunn: string;
 }
 
 export interface Redaktorvalg extends Bildetilgang {
@@ -55,8 +50,8 @@ export interface Redaktorvalg extends Bildetilgang {
   snarveier?: Record<string, Command>;
   /** Tillegg fra andre deler, for eksempel regler for skriving. */
   utvidelser?: Plugin[];
-  /** Kalles etter hver innsetting. Listen er tom når alt gikk bra. */
-  vedInnsetting?: (avviste: readonly Avvist[]) => void;
+  /** Kalles én gang for hver innsetting der noe ikke kom med. */
+  vedBildefeil?: (feil: Innsettingsfeil) => void;
 }
 
 /**
@@ -77,7 +72,10 @@ export class Redaktor {
     private readonly valg: Redaktorvalg,
     innhold: Innhold,
   ) {
-    this.#utklipp = new Utklipp(valg.hentOriginal);
+    this.#utklipp = new Utklipp({
+      hentOriginal: valg.hentOriginal,
+      sladder: (id) => sladderPerBilde(this.avledet.innhold.blokker).get(id) ?? [],
+    });
     this.#utvidelser = [
       ...(valg.utvidelser ?? []),
       keymap(valg.snarveier ?? {}),
@@ -101,9 +99,13 @@ export class Redaktor {
     this.#tilstand = this.#nyTilstand(innhold);
   }
 
-  #nyTilstand(innhold: Innhold): EditorState {
+  #nyTilstand(innhold: Innhold, markor = Number.POSITIVE_INFINITY): EditorState {
     const doc = tilNode(innhold);
-    return EditorState.create({ doc, plugins: this.#utvidelser, selection: Selection.atEnd(doc) });
+    const selection =
+      markor < doc.content.size
+        ? Selection.near(doc.resolve(Math.max(0, markor)))
+        : Selection.atEnd(doc);
+    return EditorState.create({ doc, plugins: this.#utvidelser, selection });
   }
 
   /** Kobler redigeringen til siden. Returnerer en funksjon som kobler den fra igjen. */
@@ -155,10 +157,10 @@ export class Redaktor {
     for (const lytter of this.#lyttere) lytter();
   }
 
-  /** Åpner et annet dokument, med tom angrehistorikk. */
-  vis(innhold: Innhold) {
+  /** Åpner et annet dokument, med tom angrehistorikk. Uten `markor` står markøren til slutt. */
+  vis(innhold: Innhold, markor?: number) {
     this.#dokumentnummer++;
-    this.#sett(this.#nyTilstand(innhold));
+    this.#sett(this.#nyTilstand(innhold, markor));
   }
 
   /** Kalles etter hver endring, også av utvalg. Pilfunksjon, så den passer til useSyncExternalStore. */
@@ -225,13 +227,10 @@ export class Redaktor {
           this.#sett(this.#tilstand.apply(fyllPlass(this.#tilstand, plass, node)));
           this.avsluttTrinn();
         } catch (feil) {
-          avviste.push({
-            filnavn: utenFilnavn(fil) ? null : (fil as File).name,
-            grunn: forklar(feil),
-          });
+          avviste.push({ filnavn: utenFilnavn(fil) ? null : (fil as File).name, grunn: feil });
         }
       }
-      this.valg.vedInnsetting?.(avviste);
+      if (avviste.length > 0) this.valg.vedBildefeil?.(new Innsettingsfeil(avviste, filer.length));
     });
   }
 
@@ -258,7 +257,7 @@ export class Redaktor {
   /** Limer inn illustrasjoner som er kopiert her. Alt annet gjør ProseMirror. */
   #limInn({ clipboardData }: ClipboardEvent, utsnitt: Slice): boolean {
     if (this.#utklipp.manglerNoe(clipboardData?.getData('text/html') ?? '')) {
-      this.valg.vedInnsetting?.([{ filnavn: null, grunn: ANNEN_FANE }]);
+      this.valg.vedBildefeil?.(new Innsettingsfeil([{ filnavn: null, grunn: new AnnenFane() }]));
       if (utsnitt.size === 0) return true;
     }
     if (illustrasjonerI(utsnitt).length === 0) return false;
@@ -266,39 +265,32 @@ export class Redaktor {
     return true;
   }
 
-  async #settInnKopi(utsnitt: Slice): Promise<void> {
+  async #settInnKopi(kopi: Slice): Promise<void> {
+    this.avsluttTrinn();
     if (!(this.#tilstand.selection instanceof NodeSelection)) this.utfor(deleteSelection);
-    const settInn = (plass: string, innhold: Slice) => {
-      const { content, openStart } = innhold;
+    const settInn = (plass: string, utsnitt: Slice) => {
+      const { content, openStart } = utsnitt;
       const bareBildet = content.childCount === 1 && openStart === 0 && content.firstChild;
-      const fyll = bareBildet
+      const tr = bareBildet
         ? fyllPlass(this.#tilstand, plass, bareBildet)
-        : fyllPlassMedUtsnitt(this.#tilstand, plass, innhold);
-      this.#sett(this.#tilstand.apply(fyll));
+        : fyllPlassMedUtsnitt(this.#tilstand, plass, utsnitt);
+      this.#sett(this.#tilstand.apply(tr));
       this.avsluttTrinn();
     };
-    const pos = this.#tilstand.selection.to;
     // I samme dokument finnes bildene allerede, og kopien settes inn uten å vente.
     const sammeDokument = this.#kopiertFra === this.#dokumentnummer;
-    await this.#medPlass(pos, async (plass, gjelder) => {
-      if (sammeDokument) return settInn(plass, utsnitt);
+    await this.#medPlass(this.#tilstand.selection.to, async (plass, gjelder) => {
+      if (sammeDokument) return settInn(plass, kopi);
       try {
-        const nye = new Map<string, string>();
-        for (const [id, original] of await this.#utklipp.originaler(utsnitt)) {
-          nye.set(id, (await this.valg.leggTilBilde(original)).id);
-        }
-        if (gjelder()) settInn(plass, medBilder(utsnitt, nye));
+        const { utsnitt, originaler } = await this.#utklipp.forAnnetDokument(kopi);
+        await Promise.all(originaler.map((fil) => this.valg.leggTilBilde(fil)));
+        if (gjelder()) settInn(plass, utsnitt);
       } catch (feil) {
-        this.valg.vedInnsetting?.([{ filnavn: null, grunn: forklar(feil) }]);
+        this.valg.vedBildefeil?.(new Innsettingsfeil([{ filnavn: null, grunn: feil }]));
       }
     });
   }
 }
-
-const ANNEN_FANE = 'Bildet må limes inn i samme fane som det ble kopiert fra.';
-
-const forklar = (feil: unknown): string =>
-  feil instanceof Error && feil.message ? feil.message : 'Bildet kunne ikke leses.';
 
 /** Bildet tegnes rett etter at ProseMirror er ferdig, så høyden er først kjent da. */
 function rullTilIllustrasjon(visning: EditorView): boolean {

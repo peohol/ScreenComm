@@ -36,7 +36,9 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | --- | --- |
 | endre bilde, markeringer eller kommentarer | `Redaktor.endreIllustrasjon(id, endre, trinn)`. `'nytt'` er ett angretrinn, `{ samle }` slår sammen tastetrykk i samme felt. Et drag vises som visningstilstand og meldes inn én gang når det er ferdig |
 | endre tekst eller sette inn blokker | en ProseMirror-kommando gjennom `Redaktor.utfor` |
-| sette inn bilder | `Redaktor.settInnBilder(filer)`. Plassen holdes av mens bildet klargjøres, også når brukeren skriver videre |
+| sette inn bilder | `Redaktor.settInnBilder(filer)`. Plassen holdes av mens bildet klargjøres, også når brukeren skriver videre. `taImotFiler` tar imot det som limes inn eller slippes hvor som helst på siden, uansett hvor markøren står |
+| flytte en illustrasjon | `Redaktor.flyttIllustrasjon(id, pos)`, eller kommandoene i `kommandoer/bilde.ts` |
+| kopiere noe i en illustrasjon | `medNyeIder`. Kopieres hele illustrasjonen, skjer det av seg selv |
 | lese dokumentet, numre eller arkene mens det redigeres | `Redaktor.avledet`, som alltid er oppdatert, og `Redaktor.lytt` |
 | legge til en handling | en fil i `src/kommandoer`, tatt med i `register.ts` |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
@@ -63,6 +65,8 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Numre lagres ikke.** `nummerer` regner dem ut fra rekkefølgen. Kommentarnumre løper gjennom hele dokumentet, så «kommentar 7» er entydig i en prompt.
 
+**Utklippstavlen får bare en referanse.** En kopiert illustrasjon ligger i minnet i fanen, og utklippstavlen får en tilfeldig nøkkel til den. Da røper den ikke det som er beskåret eller sladdet, og fremmed HTML kan ikke lage illustrasjoner. Prisen er at en illustrasjon ikke kan limes inn i en annen fane. Appen sier fra når noen prøver. Limes den inn i et annet dokument, følger alle sladdene for bildet med.
+
 **Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
@@ -79,7 +83,13 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området. Eksportene får aldri tilgang til originalen. Feiler klargjøringen, stopper delingen.
 
-**Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje.
+**Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje. Har fanen ingen egne endringer, viser den det nyeste av seg selv.
+
+**Økten eier det åpne dokumentet.** `Okt` har id, tittel, revisjon og bildene. Redigeringen kobles på med `koble`, melder `endret`, og blir spurt om innholdet først når det skal lagres. Dokumentet byttes aldri ut før det som står på arket er bekreftet lagret, eller brukeren har valgt å forkaste det.
+
+**Bilder ryddes uten å spørre fanene.** Lageret fjerner bilder ingen dokumenter viser til. Økten holder alle bilder i minnet til dokumentet lukkes, så angring virker, og neste lagring legger bildet tilbake.
+
+**Arbeidsfilen har kontrollsummer.** `.screencomm` er en ZIP med dokumentet og originalene, beskrevet i `src/lagring/arbeidsfil.ts`. En skadet fil avvises i stedet for å åpnes med feil innhold. Import gir alltid et nytt dokument.
 
 ## Utrulling
 

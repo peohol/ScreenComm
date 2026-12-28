@@ -1,12 +1,20 @@
 import { DOMParser, DOMSerializer, Fragment, type Node, Slice } from 'prosemirror-model';
-import { nyId } from '../dokument/lag';
+import { medNyeIder, nyId } from '../dokument/lag';
 import type { Illustrasjon } from '../dokument/skjema';
+import { type Sladd, sladderPerBilde } from '../geometri/synlighet';
 import { erIllustrasjon, illustrasjonI, skjema } from './skjema';
 
 interface Kopi {
   data: Illustrasjon;
   /** Hentes når det kopieres, fordi dokumentet kan være lukket når det limes inn. */
   original: Promise<Blob>;
+  /** Alle sladdene som gjaldt bildet i dokumentet det ble kopiert fra. */
+  sladder: readonly Sladd[];
+}
+
+interface Kilde {
+  hentOriginal: (bildeId: string) => Promise<Blob>;
+  sladder: (bildeId: string) => readonly Sladd[];
 }
 
 /**
@@ -19,7 +27,7 @@ export class Utklipp {
   readonly serializer: DOMSerializer;
   readonly parser: DOMParser;
 
-  constructor(private readonly hentOriginal: (bildeId: string) => Promise<Blob>) {
+  constructor(private readonly kilde: Kilde) {
     this.serializer = new DOMSerializer(
       {
         ...DOMSerializer.nodesFromSchema(skjema),
@@ -48,10 +56,10 @@ export class Utklipp {
   #taVarePaa(node: Node): string {
     const data = illustrasjonI(node);
     const referanse = nyId();
-    const original = this.hentOriginal(data.bildeId);
+    const original = this.kilde.hentOriginal(data.bildeId);
     // En feil meldes når bildet limes inn.
     original.catch(() => {});
-    this.#kopier.set(referanse, { data, original });
+    this.#kopier.set(referanse, { data, original, sladder: this.kilde.sladder(data.bildeId) });
     return referanse;
   }
 
@@ -62,34 +70,35 @@ export class Utklipp {
     );
   }
 
-  /** Originalfilene til bildene i utsnittet, etter id. */
-  async originaler(utsnitt: Slice): Promise<Map<string, Blob>> {
-    const ider = new Set(illustrasjonerI(utsnitt).map((i) => i.bildeId));
-    const kopier = [...this.#kopier.values()].filter((k) => ider.has(k.data.bildeId));
-    return new Map(
-      await Promise.all(kopier.map(async (k) => [k.data.bildeId, await k.original] as const)),
-    );
+  /**
+   * Utsnittet slik det kan settes inn i et annet dokument, med originalfilene. En sladd gjelder
+   * alle visninger av bildet, så de som sto på andre illustrasjoner, må følge med.
+   */
+  async forAnnetDokument(utsnitt: Slice): Promise<{ utsnitt: Slice; originaler: Blob[] }> {
+    const kopier = new Map([...this.#kopier.values()].map((k) => [k.data.bildeId, k]));
+    const medfulgte = sladderPerBilde(illustrasjonerI(utsnitt));
+    const originaler: Promise<Blob>[] = [];
+    const noder = utsnitt.content.content.map((node) => {
+      if (!erIllustrasjon(node)) return node;
+      const data = illustrasjonI(node);
+      const kopi = kopier.get(data.bildeId);
+      if (!kopi) return node;
+      kopier.delete(data.bildeId);
+      originaler.push(kopi.original);
+      const mangler = kopi.sladder.filter((s) => !medfulgte.get(data.bildeId)?.includes(s));
+      const objekter = [...data.objekter, ...medNyeIder(mangler)];
+      return skjema.node('illustrasjon', { data: { ...data, objekter } });
+    });
+    return {
+      utsnitt: new Slice(Fragment.from(noder), utsnitt.openStart, utsnitt.openEnd),
+      originaler: await Promise.all(originaler),
+    };
   }
 }
 
 export function illustrasjonerI({ content }: Slice): Illustrasjon[] {
   return content.content.filter(erIllustrasjon).map(illustrasjonI);
 }
-
-/** Det samme utsnittet der bildene har fått andre id-er. */
-export const medBilder = (utsnitt: Slice, bilder: ReadonlyMap<string, string>): Slice =>
-  new Slice(
-    Fragment.from(
-      utsnitt.content.content.map((node) => {
-        if (!erIllustrasjon(node)) return node;
-        const data = illustrasjonI(node);
-        const bildeId = bilder.get(data.bildeId) ?? data.bildeId;
-        return skjema.node('illustrasjon', { data: { ...data, bildeId } });
-      }),
-    ),
-    utsnitt.openStart,
-    utsnitt.openEnd,
-  );
 
 /** Filtypene som støttes, med de tapsfrie først. */
 export const FORMATER = ['image/png', 'image/webp', 'image/jpeg'] as const;

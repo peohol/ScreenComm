@@ -1,9 +1,12 @@
 import { redo, undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
+import { lesDokument } from '../dokument/les';
 import type { Dokument, Kommentar } from '../dokument/skjema';
 import { testmaaler } from '../test/fonter';
 import { TESTBILDE, testdokument } from '../test/testdokument';
+import { flyttNed, flyttOpp } from './flytting';
+import { fortsettUnder } from './innsetting';
 import { type Innhold, tilInnhold, tilNode } from './omforming';
 import { Redaktor } from './redaktor';
 
@@ -31,7 +34,7 @@ function lag(start: Innhold) {
             feil: () => avvis(new Error('skadet')),
           });
         }),
-      vedInnsetting: (avviste) => feil.push(...avviste),
+      vedBildefeil: (f) => feil.push(...f.avviste),
     },
     start,
   );
@@ -133,6 +136,21 @@ describe('innsetting av bilder', () => {
     expect(redaktor.avledet.innhold.blokker[0]).toMatchObject({ id: forste.id });
   });
 
+  it('beholder rekkefølgen når neste bilde limes inn før det første er klart', async () => {
+    const { redaktor, vent, oversikt, skriv } = lag({ ...tomt, blokker: [tekst('Se her')] });
+    const bilder = () =>
+      redaktor.avledet.innhold.blokker.flatMap((b) => (b.type === 'illustrasjon' ? [b.id] : []));
+    const ferdig = [redaktor.settInnBilder([blob]), redaktor.settInnBilder([blob])];
+    await vent(0);
+    const [forste] = bilder();
+    await vent(1);
+    await Promise.all(ferdig);
+    expect(bilder()[0]).toBe(forste);
+    redaktor.utfor(fortsettUnder);
+    skriv('Etterpå');
+    expect(oversikt()).toEqual(['Se her', 'illustrasjon', 'illustrasjon', 'Etterpå']);
+  });
+
   it('setter ikke bildet i et annet dokument', async () => {
     const { redaktor, oversikt, vent } = lag(tomt);
     const ferdig = redaktor.settInnBilder([blob]);
@@ -140,6 +158,77 @@ describe('innsetting av bilder', () => {
     await vent(0);
     await ferdig;
     expect(oversikt()).toEqual(['Annet dokument']);
+  });
+});
+
+describe('bilder i lister', () => {
+  const punkt = (t: string): Dokument['blokker'][number] => ({
+    ...(tekst(t) as Extract<Dokument['blokker'][number], { type: 'tekst' }>),
+    liste: { type: 'nummer', niva: 1 },
+  });
+
+  it('fortsetter listen under bildet', async () => {
+    const { redaktor, skriv, vent, oversikt } = lag({ ...tomt, blokker: [punkt('Steg')] });
+    const ferdig = redaktor.settInnBilder([blob, blob]);
+    await vent(0);
+    await vent(1);
+    await ferdig;
+    redaktor.utfor(fortsettUnder);
+    skriv('Neste');
+    expect(oversikt()).toEqual(['Steg', 'illustrasjon', 'illustrasjon', 'Neste']);
+    expect(redaktor.avledet.innhold.blokker[3]).toMatchObject({
+      liste: { type: 'nummer', niva: 1 },
+    });
+  });
+});
+
+describe('flytting', () => {
+  const rekkefolge = (r: Redaktor) =>
+    r.avledet.innhold.blokker.map((b) =>
+      b.type === 'illustrasjon' ? b.id : b.type === 'tekst' ? 't' : b.type,
+    );
+
+  it('flytter hele illustrasjonen uendret og angrer i ett trinn', () => {
+    const { redaktor } = lag(innhold(testdokument));
+    const start = redaktor.avledet.innhold;
+    const slutt = redaktor.tilstand.doc.content.size;
+    redaktor.flyttIllustrasjon('ill-1', slutt);
+    expect(rekkefolge(redaktor).slice(-2)).toEqual(['ill-2', 'ill-1']);
+    expect(redaktor.avledet.innhold.blokker.at(-1)).toBe(start.blokker[2]);
+    // Kommentarnumrene følger den nye rekkefølgen.
+    expect([...redaktor.avledet.nummerering.kommentarer.keys()]).toEqual(['k3', 'k1', 'k2']);
+    redaktor.utfor(undo);
+    expect(redaktor.avledet.innhold).toEqual(start);
+  });
+
+  it('stopper ved begynnelsen og slutten av dokumentet', () => {
+    const { redaktor } = lag({ ...tomt, blokker: testdokument.blokker.slice(2, 4) });
+    redaktor.velgIllustrasjon('ill-1');
+    expect(redaktor.kan(flyttOpp)).toBe(false);
+    expect(redaktor.utfor(flyttNed)).toBe(true);
+    expect(rekkefolge(redaktor)).toEqual(['t', 'ill-1']);
+    expect(redaktor.kan(flyttNed)).toBe(false);
+    expect(redaktor.kan(flyttOpp)).toBe(true);
+  });
+
+  it('gir en kopi nye id-er på alt, mens originalen beholder sine', () => {
+    const { redaktor } = lag(innhold(testdokument));
+    const original = redaktor.avledet.innhold.blokker[2];
+    redaktor.utfor((s, d) => {
+      const node = s.doc.child(2);
+      d?.(s.tr.insert(0, node));
+      return true;
+    });
+    const { blokker } = redaktor.avledet.innhold;
+    expect(blokker[3]).toBe(original);
+    const ider = (b: unknown) =>
+      [...JSON.stringify(b).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]);
+    expect(ider(blokker[0])).toHaveLength(ider(original).length);
+    expect(ider(blokker[0]).filter((id) => ider(original).includes(id))).toEqual([]);
+    expect(blokker[0]).toMatchObject({ bildeId: TESTBILDE.id });
+    expect(() => lesDokument({ ...testdokument, blokker })).not.toThrow();
+    redaktor.utfor(undo);
+    expect(redaktor.avledet.innhold.blokker).toEqual(testdokument.blokker);
   });
 });
 
