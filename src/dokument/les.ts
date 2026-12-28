@@ -1,0 +1,45 @@
+import * as v from 'valibot';
+import { type Dokument, dokumentSkjema, FORMATVERSJON } from './skjema';
+
+export type Lesefeil = 'nyere-format' | 'ugyldig';
+
+export class Dokumentfeil extends Error {
+  constructor(
+    readonly arsak: Lesefeil,
+    melding: string,
+  ) {
+    super(melding);
+    this.name = 'Dokumentfeil';
+  }
+}
+
+/** Eneste inngang for dokumentdata utenfra. Eldre formater oppgraderes her når de finnes. */
+export function lesDokument(data: unknown): Dokument {
+  const format = (data as { format?: unknown } | null)?.format;
+  if (typeof format === 'number' && format > FORMATVERSJON) {
+    throw new Dokumentfeil(
+      'nyere-format',
+      'Dokumentet er laget med en nyere versjon av ScreenComm. Last siden på nytt og prøv igjen.',
+    );
+  }
+  const resultat = v.safeParse(dokumentSkjema, data, { abortEarly: true });
+  if (!resultat.success || !harUnikeIder(resultat.output)) {
+    throw new Dokumentfeil('ugyldig', 'Dokumentet er skadet eller har ukjent innhold.');
+  }
+  return resultat.output;
+}
+
+/** Koblinger mellom markør, forklaring og peker bygger på at id-ene er entydige. */
+function harUnikeIder(dokument: Dokument): boolean {
+  const sett = new Set<string>();
+  const nye = (id: string) => !sett.has(id) && !!sett.add(id);
+  return dokument.blokker.every(
+    (b) =>
+      b.type !== 'illustrasjon' ||
+      (nye(b.id) &&
+        b.kommentarer.every((k) => nye(k.id)) &&
+        b.objekter.every(
+          (o) => nye(o.id) && (o.type !== 'tekstboks' || o.pekere.every((p) => nye(p.id))),
+        )),
+  );
+}

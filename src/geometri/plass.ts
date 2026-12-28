@@ -1,0 +1,49 @@
+import type { Illustrasjon, Rekt } from '../dokument/skjema';
+import { type Avbildning, plasser } from './avbildning';
+import { omfang } from './former';
+import { union, utvid } from './rekt';
+import { klippes } from './synlighet';
+
+/** 1 kildepiksel vises som 1 CSS-piksel når det er plass. */
+const NATURLIG_SKALA = 72 / 96;
+/** Radius på nummermarkøren i punkt på arket når bildet ikke er krympet for utvendige objekter. */
+const MARKORRADIUS = 8;
+
+export interface Illustrasjonsplass {
+  /** Alt som skal være synlig, i kildepiksler: bildeutsnittet og det som stikker utenfor. */
+  ramme: Rekt;
+  /** Fra kildepiksler til punkt på arket, med rammens øvre venstre hjørne i origo. */
+  tilArk: Avbildning;
+  bredde: number;
+  hoyde: number;
+  /** Radius på nummermarkørene i kildepiksler. */
+  markorradius: number;
+}
+
+/**
+ * Plassen en illustrasjon tar på arket. Den holdes alltid hel og krympes proporsjonalt når den
+ * ikke får plass i `maks`. Kall med resultatet fra `synlighet`, ikke rådokumentet.
+ */
+export function illustrasjonsplass(
+  synlig: Illustrasjon,
+  maks: { bredde: number; hoyde: number },
+): Illustrasjonsplass {
+  const { beskjaering, visningsbredde } = synlig;
+  const onsket = visningsbredde === null ? NATURLIG_SKALA : visningsbredde / beskjaering.bredde;
+  const uten = Math.min(onsket, maks.bredde / beskjaering.bredde, maks.hoyde / beskjaering.hoyde);
+  const markorradius = MARKORRADIUS / uten;
+
+  const ramme = union([
+    beskjaering,
+    ...synlig.objekter.filter((o) => !klippes(o)).map(omfang),
+    ...synlig.kommentarer.map((k) => utvid({ ...k.punkt, bredde: 0, hoyde: 0 }, markorradius)),
+  ]);
+  const skala = Math.min(uten, maks.bredde / ramme.bredde, maks.hoyde / ramme.hoyde);
+  return {
+    ramme,
+    tilArk: plasser(ramme, skala),
+    bredde: ramme.bredde * skala,
+    hoyde: ramme.hoyde * skala,
+    markorradius,
+  };
+}

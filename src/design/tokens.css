@@ -37,9 +37,9 @@
   --ikon-bilde: var(--bilde);
 
   /* Typografi */
-  --skrift-ui: 'Schibsted Grotesk', system-ui, sans-serif;
-  --skrift-dokument: 'Literata', Georgia, serif;
-  --skrift-kode: 'JetBrains Mono', ui-monospace, monospace;
+  --skrift-ui: "Schibsted Grotesk", system-ui, sans-serif;
+  --skrift-dokument: "Literata", Georgia, serif;
+  --skrift-kode: "JetBrains Mono", ui-monospace, monospace;
   --tekst-xs: 0.75rem; /* snarveier i verktøytips */
   --tekst-s: 0.8125rem; /* menyer, felter, knapper */
   --tekst-m: 0.875rem; /* dialogtekst */
@@ -95,7 +95,7 @@
 }
 
 /* Stor redigeringsflate for bilder: mørkt underlag, så skjermbildet blir blikkfanget. */
-[data-flate='bilde'] {
+[data-flate="bilde"] {
   --underlag: #1d3f38;
   --fokus: var(--tusj);
   --fokus-luft: var(--blekk);
@@ -104,7 +104,7 @@
 }
 
 /* Verktøylinjer og menyer ligger på lys flate også over det mørke underlaget. */
-[data-flate='bilde'] [data-flate='lys'] {
+[data-flate="bilde"] [data-flate="lys"] {
   --fokus: var(--blekk);
   --fokus-luft: var(--ark);
   --ikon-pek: var(--pek);
