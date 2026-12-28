@@ -2,7 +2,7 @@
  * Eneste inngang til innhold som skal deles. Eksportene får dokumentet uten det som er skjult, og
  * nye pikselbilder av bare det tillatte området. De får aldri tilgang til originalfilene.
  */
-import { nummerer } from '../dokument/nummerering';
+import { type Nummerering, nummerer } from '../dokument/nummerering';
 import { bunn, hoyre, snitt } from '../dokument/rekt';
 import type { Dokument, Rekt, Storrelse } from '../dokument/skjema';
 import { synligInnhold } from '../geometri/innhold';
@@ -29,6 +29,8 @@ export type Bildehenter = (element: Bildeelement) => Promise<Delingsbilde | null
 
 export interface Delingsgrunnlag {
   dokument: Dokument;
+  /** Numrene er de samme i alle formatene. */
+  numre: Nummerering;
   ombryting: Ombryting;
   /** Det som er med i arbeidsdokumentet, men ikke blir delt. */
   utelatelser: Utelatelse[];
@@ -44,17 +46,18 @@ export function klargjorForDeling(
   const dokument = synligInnhold(arbeidsdokument);
   const sladder = sladderPerBilde(arbeidsdokument.blokker);
   const kilder = new Map<string, { nummer: number; storrelse: Storrelse }>();
-  const { bilder } = nummerer(dokument.blokker);
+  const numre = nummerer(dokument.blokker);
   for (const blokk of dokument.blokker) {
     if (blokk.type !== 'illustrasjon' || kilder.has(blokk.bildeId)) continue;
     kilder.set(blokk.bildeId, {
-      nummer: bilder.get(blokk.id) ?? 0,
+      nummer: numre.bilder.get(blokk.id) ?? 0,
       storrelse: blokk.kildestorrelse,
     });
   }
 
   return {
     dokument,
+    numre,
     ombryting: ombryt(dokument, maaler),
     utelatelser: utelatelser(arbeidsdokument.blokker),
     bilde: async (element) => {

@@ -49,7 +49,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. Verktøylinje, tastatur, menyer og huskede valg følger etter |
 | endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler, og `punkt` er ett punkt på arket i kildepiksler, for nye streker og skrift |
-| dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Nye formater får plass i `Eksportvindu` |
+| dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Et bilde med forklaring lages med `bildeoppsett`, og teksten med `skrivTekst`. Et nytt format legges til i `src/ui/deling/formater.ts` og får sin visning i `Forhandsvisning.tsx` |
 | hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
 | vise dokumenttekst | `skriftstabel(familie)` som `font-family`, og `TABULATOR` som `tab-size` i em |
 
@@ -102,6 +102,12 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 **Bilder etter innhold.** En bildekilde har SHA-256 av filen som id. Samme skjermbilde lagres én gang, og en kilde kan aldri endres.
 
 **Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området, ett om gangen når de trengs. Eksportene får aldri tilgang til originalen. Har originalen andre mål enn dokumentet venter, eller feiler klargjøringen på annen måte, stopper delingen. Forhåndsvisningen og filen lages av samme `Delingsgrunnlag`, og `utelatelser` viser hva som fjernes, regnet ut med de samme synlighetsreglene.
+
+**Teksten skrives av én funksjon.** `skrivTekst` går gjennom dokumentet for både Markdown og prompt. Markdown får spesialtegnene omskrevet, så de vises slik de ble skrevet. Prompten har ordene nøyaktig som de er, fordi den leses som ren tekst. Kommentarer skrives «Kommentar 3», ikke som en nummerert liste, så de ikke blandes med brukerens egne lister.
+
+**Hvert bilde kan stå alene, men gjentar ikke teksten ved siden av.** En PNG har «Bilde 2» og kommentarene tegnet under. I Markdown-pakken står de som tekst, og bildefilen har bare markeringene. PNG-er har én piksel per kildepiksel, så skjermbildet er like skarpt som originalen.
+
+**Arbeidsfilen deles ikke fra eksportvinduet.** Den har originalene og ligger derfor bare i dokumentmenyen, med forklaring.
 
 **Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje. Har fanen ingen egne endringer, viser den det nyeste av seg selv.
 
