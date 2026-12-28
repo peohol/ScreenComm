@@ -15,21 +15,30 @@ export interface Illustrasjonsplass {
   tilArk: Avbildning;
   bredde: number;
   hoyde: number;
+  /**
+   * Kildepiksler per punkt på arket når bildet får hele flaten alene. Nye markeringer måles med
+   * denne, så de blir like store selv om bokser og kommentarer gjør at bildet krympes underveis.
+   */
+  punkt: number;
   /** Radius på nummermarkørene i kildepiksler. */
   markorradius: number;
 }
 
 /**
  * Plassen en illustrasjon tar på arket. Den holdes alltid hel og krympes proporsjonalt når den
- * ikke får plass i `maks`. Kall med resultatet fra `synlighet`, ikke rådokumentet.
+ * ikke får plass i `maks`. Kall med resultatet fra `synlighet`, ikke rådokumentet. `flate` er hele
+ * flaten på arket når `maks` er det som er ledig av den.
  */
 export function illustrasjonsplass(
   synlig: Illustrasjon,
   maks: { bredde: number; hoyde: number },
+  flate = maks,
 ): Illustrasjonsplass {
   const { beskjaering, visningsbredde } = synlig;
   const onsket = visningsbredde === null ? NATURLIG_SKALA : visningsbredde / beskjaering.bredde;
-  const uten = Math.min(onsket, maks.bredde / beskjaering.bredde, maks.hoyde / beskjaering.hoyde);
+  const skalaI = (plass: { bredde: number; hoyde: number }) =>
+    Math.min(onsket, plass.bredde / beskjaering.bredde, plass.hoyde / beskjaering.hoyde);
+  const uten = skalaI(maks);
   const markorradius = MARKORRADIUS / uten;
 
   const ramme = union([
@@ -43,6 +52,7 @@ export function illustrasjonsplass(
     tilArk: plasser(ramme, skala),
     bredde: ramme.bredde * skala,
     hoyde: ramme.hoyde * skala,
+    punkt: 1 / skalaI(flate),
     markorradius,
   };
 }

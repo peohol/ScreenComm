@@ -124,3 +124,8 @@
     content: "";
   }
 }
+
+/* Det som stikker ut i margen, skal ikke gjøre siden bredere enn skjermen. */
+[data-modus="skriving"] .bunkeplass {
+  overflow-x: clip;
+}

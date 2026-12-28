@@ -137,7 +137,7 @@ test.describe('skrivebord', () => {
   }) => {
     await page.keyboard.type('Før');
     await limInnBilde(page, 300, 150);
-    const bildeverktoy = page.getByRole('toolbar', { name: 'Bilde' });
+    const bildeverktoy = page.getByRole('toolbar', { name: 'Markeringer' });
     await expect(bildeverktoy).toBeVisible();
     await page.locator('.tegning').click({ button: 'right' });
     await expect(valg(page, 'Slett bilde')).toBeEnabled();
@@ -317,6 +317,20 @@ test.describe('smal skjerm', () => {
     await limInnBilde(page, 1600, 900);
     await expect(page.locator('.tegning')).toHaveCount(1);
     await ingenSidelengsRulling(page);
+
+    const markeringer = page.getByRole('toolbar', { name: 'Markeringer' });
+    await markeringer.getByRole('button', { name: 'Mer' }).tap();
+    await page.getByRole('menuitemcheckbox', { name: 'Rektangel' }).tap();
+    const flate = await page.locator('.tegning').boundingBox();
+    if (!flate) throw new Error('Bildet vises ikke');
+    await page.mouse.move(flate.x + 60, flate.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(flate.x + 180, flate.y + 130, { steps: 4 });
+    await page.mouse.up();
+    const slett = markeringer.getByRole('button', { name: 'Slett' });
+    await expect(slett).toBeVisible();
+    await slett.tap();
+    await expect(slett).toBeHidden();
 
     await page.keyboard.type('Tekst');
     await page.keyboard.press('Shift+Home');

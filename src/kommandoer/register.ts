@@ -4,6 +4,7 @@ import { fargekommandoer } from './farger';
 import { historikkommandoer } from './historikk';
 import type { Kommando } from './kommando';
 import { sidekommandoer } from './side';
+import { tegnekommandoer } from './tegning';
 import { stilkommandoer, tekstkommandoer } from './tekst';
 import { utklippskommandoer } from './utklipp';
 import { visningskommandoer } from './visning';
@@ -18,6 +19,7 @@ export const kommandoer = {
   ...sidekommandoer,
   ...utklippskommandoer,
   ...visningskommandoer,
+  ...tegnekommandoer,
 };
 
 /**

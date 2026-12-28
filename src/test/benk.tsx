@@ -12,7 +12,9 @@ import { lagPrompt } from '../deling/prompt';
 import type { Dokument } from '../dokument/skjema';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
+import { snarveier } from '../kommandoer/register';
 import { Redaktor } from '../redigering/redaktor';
 import { Eksportvindu } from '../ui/deling/Eksportvindu';
 import { Skriveflate } from '../ui/Skriveflate';
@@ -121,13 +123,15 @@ export async function visDokument(dokument: Dokument): Promise<Redaktor> {
       bildeadresse,
       hentOriginal: async () => bilde,
       illustrasjonsvisning: fester.lagVisning,
+      utvidelser: [tegnetilstand(maaler)],
+      snarveier,
       leggTilBilde: async () => TESTBILDE,
     },
     dokument,
   );
   const sted = document.createElement('div');
   document.body.replaceChildren(sted);
-  createRoot(sted).render(<Skriveflate {...{ redaktor, fester, maaler, bildeadresse }} />);
+  createRoot(sted).render(<Skriveflate {...{ redaktor, fester, bildeadresse }} />);
   await document.fonts.ready;
   return redaktor;
 }

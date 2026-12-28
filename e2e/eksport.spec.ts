@@ -103,3 +103,22 @@ test('foreslår bildet som er valgt i dokumentet, som PNG', async ({ page }) => 
   // Bildet er 300 bredt. Margene er 12 punkt, altså 16 piksler i naturlig størrelse.
   expect(lesPng(await readFile(await fil.path())).bredde).toBe(332);
 });
+
+test('tekst i en boks på bildet er med selv om markøren fortsatt står i den', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await limInnBilde(page, 1600, 900);
+  const flate = await page.locator('.tegning[data-valgt]').boundingBox();
+  if (!flate) throw new Error('Bildet er ikke valgt');
+  await page.mouse.move(flate.x + 60, flate.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(flate.x + 200, flate.y + 150, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.type('Større knapp');
+
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('radio', { name: 'Prompt' }).check();
+  await expect(page.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+    /\[Bilde 1\]\nTekst på bildet: Større knapp\n/,
+  );
+});
