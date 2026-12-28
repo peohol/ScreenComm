@@ -101,6 +101,7 @@ function Arbeid({
           dokument={() => okt.aktivt()}
           hentOriginal={(id) => okt.hentOriginal(id)}
           maaler={maaler}
+          valgtIllustrasjon={() => aktivIllustrasjon(redaktor.tilstand)?.id ?? null}
         />
       </div>
       <Varsel okt={okt} handlinger={handlinger} />

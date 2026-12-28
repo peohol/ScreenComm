@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Delingsgrunnlag } from '../../deling/klargjoring';
-import { tegnArk } from '../../deling/lerret';
-import type { Ark } from '../../gjengivelse/ombryting';
+import { type Tegneflate, tegnFlate } from '../../deling/lerret';
 import type { Tegneelement } from '../../gjengivelse/tegneelement';
 import type { Tekstmaaler } from '../../gjengivelse/tekstmaal';
 
@@ -12,15 +11,18 @@ const tekstI = (elementer: readonly Tegneelement[]): string =>
     )
     .join('');
 
-/** Ett ferdig ark. Det tegnes når det nærmer seg synsfeltet, så lange dokumenter åpnes raskt. */
-export function Arkbilde({
-  ark,
+/**
+ * Et ferdig ark eller bilde, i samme størrelse som på arket. Det tegnes når det nærmer seg
+ * synsfeltet, så lange dokumenter åpnes raskt.
+ */
+export function Forhandsbilde({
+  innhold,
   navn,
   grunnlag,
   maaler,
   visFeil,
 }: {
-  ark: Ark;
+  innhold: Tegneflate;
   navn: string;
   grunnlag: Delingsgrunnlag;
   maaler: Tekstmaaler;
@@ -35,8 +37,8 @@ export function Arkbilde({
       ([syn]) => {
         if (!syn?.isIntersecting) return;
         vakt.disconnect();
-        const skala = (flate.clientWidth * devicePixelRatio) / ark.bredde;
-        tegnArk(ark, skala, grunnlag, maaler)
+        const skala = (flate.clientWidth * devicePixelRatio) / innhold.bredde;
+        tegnFlate(innhold, skala, grunnlag, maaler)
           .then((bilde) => {
             if (!aktiv) return;
             flate.width = bilde.width;
@@ -46,23 +48,26 @@ export function Arkbilde({
           })
           .catch((feil) => aktiv && visFeil(feil));
       },
-      { root: flate.parentElement, rootMargin: '100% 0%' },
+      { root: flate.closest('.eksport-visning'), rootMargin: '100% 0%' },
     );
     vakt.observe(flate);
     return () => {
       aktiv = false;
       vakt.disconnect();
     };
-  }, [ark, grunnlag, maaler, visFeil]);
+  }, [innhold, grunnlag, maaler, visFeil]);
 
   return (
     <canvas
       ref={lerret}
       role="img"
       aria-label={navn}
-      style={{ aspectRatio: `${ark.bredde} / ${ark.hoyde}`, inlineSize: `${ark.bredde}pt` }}
+      style={{
+        aspectRatio: `${innhold.bredde} / ${innhold.hoyde}`,
+        inlineSize: `${innhold.bredde}pt`,
+      }}
     >
-      {tekstI(ark.elementer)}
+      {tekstI(innhold.elementer)}
     </canvas>
   );
 }

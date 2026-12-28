@@ -1,40 +1,45 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './deling.css';
 import { Delingsfeil, type Delingsgrunnlag, klargjorForDeling } from '../../deling/klargjoring';
-import { filnavn, visningstittel } from '../../dokument/tittel';
+import { lagPrompt } from '../../deling/prompt';
 import { Etterlastingsfeil } from '../etterlast';
 import { Ikon } from '../Ikon';
 import { Knapp } from '../Knapp';
-import { lastNed } from '../lastNed';
-import { Arkbilde } from './Arkbilde';
 import type { Delingskilde } from './Eksportknapp';
-import { pdf } from './pdf';
+import { Forhandsvisning } from './Forhandsvisning';
+import { type Format, formater, type Handling, huskFormat, sisteFormat } from './formater';
 import { Utelatt } from './Utelatt';
+import { Utklippsfeil } from './utklipp';
 
+/** `handling` er navnet på den det gjelder. Uten navn gjelder det forhåndsvisningen. */
 type Tilstand =
   | { type: 'klar' }
-  | { type: 'arbeider' }
-  | { type: 'ferdig'; navn: string }
-  | { type: 'feil'; melding: string; nyLasting: boolean };
+  | { type: 'arbeider'; handling: string }
+  | { type: 'ferdig'; handling: string; kvittering: string }
+  | { type: 'feil'; handling?: string | undefined; melding: string; nyLasting: boolean };
 
-const forklar = (feil: unknown): Tilstand => ({
+const KJENTE_FEIL = [Delingsfeil, Etterlastingsfeil, Utklippsfeil];
+
+const forklar = (feil: unknown, handling?: string): Tilstand => ({
   type: 'feil',
-  melding:
-    feil instanceof Delingsfeil || feil instanceof Etterlastingsfeil
-      ? feil.message
-      : 'Noe gikk galt, og ingenting er delt. Prøv igjen.',
+  handling,
+  melding: KJENTE_FEIL.some((type) => feil instanceof type)
+    ? (feil as Error).message
+    : 'Noe gikk galt, og ingenting er delt. Prøv igjen.',
   nyLasting: feil instanceof Etterlastingsfeil && feil.krever === 'ny lasting',
 });
 
-/** Hva hovedknappen heter og viser i hver tilstand. */
-function knapp(tilstand: Tilstand): { ikon: string; tekst: string } {
+/** Hva knappen heter og viser i hver tilstand. */
+function utseende({ navn, ikon, underveis }: Handling, tilstand: Tilstand, erHoved: boolean) {
+  const gjelder =
+    tilstand.type !== 'klar' &&
+    (tilstand.handling === navn || (erHoved && tilstand.handling === undefined));
+  if (!gjelder) return { ikon, tekst: navn };
   switch (tilstand.type) {
-    case 'klar':
-      return { ikon: 'pdf', tekst: 'Last ned PDF' };
     case 'arbeider':
-      return { ikon: 'lagrer', tekst: 'Lager PDF …' };
+      return { ikon: 'lagrer', tekst: underveis };
     case 'ferdig':
-      return { ikon: 'pdf', tekst: 'Last ned PDF på nytt' };
+      return { ikon, tekst: `${navn} på nytt` };
     case 'feil':
       return {
         ikon: 'prov-igjen',
@@ -43,20 +48,28 @@ function knapp(tilstand: Tilstand): { ikon: string; tekst: string } {
   }
 }
 
+const antall = (n: number, en: string, flere: string) => (n === 1 ? `1 ${en}` : `${n} ${flere}`);
+
 /**
- * Viser arkene slik de blir delt, og hva som ikke blir med. Forhåndsvisningen og filen lages av
- * det samme grunnlaget, så det brukeren ser, er det mottakeren får.
+ * Viser det som blir delt, og hva som ikke blir med. Forhåndsvisningen og filen lages av det samme
+ * grunnlaget, så det brukeren ser, er det mottakeren får.
  */
 export function Eksportvindu({
   dokument,
   hentOriginal,
   maaler,
+  valgtIllustrasjon,
   lukk,
 }: Delingskilde & { lukk: () => void }) {
   const vindu = useRef<HTMLDialogElement>(null);
   const hovedknapp = useRef<HTMLButtonElement>(null);
+  const tekstfelt = useRef<HTMLTextAreaElement>(null);
   const [grunnlag, settGrunnlag] = useState<Delingsgrunnlag | null>(null);
+  const [format, settFormat] = useState(sisteFormat);
+  const [bildeId, settBildeId] = useState<string | null>(null);
   const [tilstand, settTilstand] = useState<Tilstand>({ type: 'klar' });
+  /** Øker når brukeren ombestemmer seg. Da skal det ikke dukke opp en fil etterpå. */
+  const omgang = useRef(0);
   const visFeil = useCallback((feil: unknown) => settTilstand(forklar(feil)), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: grunnlaget lages én gang per åpning
@@ -65,64 +78,111 @@ export function Eksportvindu({
     if (!vindu.current?.open) vindu.current?.showModal();
     hovedknapp.current?.focus();
     try {
-      settGrunnlag(klargjorForDeling(dokument(), hentOriginal, maaler));
+      const nytt = klargjorForDeling(dokument(), hentOriginal, maaler);
+      const bilder = [...nytt.numre.bilder.keys()];
+      const valgt = valgtIllustrasjon?.() ?? null;
+      settGrunnlag(nytt);
+      settBildeId(bilder.find((id) => id === valgt) ?? bilder[0] ?? null);
+      if (bilder.length === 0 && format.id === 'png') settFormat(formater[0] as Format);
     } catch (feil) {
       visFeil(feil);
     }
   }, []);
 
-  const lastNedPdf = async () => {
-    if (!grunnlag || tilstand.type === 'arbeider') return;
-    settTilstand({ type: 'arbeider' });
+  const prompt = useMemo(() => (grunnlag ? lagPrompt(grunnlag) : ''), [grunnlag]);
+  const valg = grunnlag && { grunnlag, maaler, prompt, bildeId };
+  const [hoved, ...andre] = valg ? format.handlinger(valg) : [];
+  const arbeider = tilstand.type === 'arbeider';
+
+  const nullstill = () => {
+    omgang.current += 1;
+    settTilstand({ type: 'klar' });
+  };
+
+  const utfor = async (handling: Handling | undefined) => {
+    if (tilstand.type === 'feil' && tilstand.nyLasting) return location.reload();
+    if (!handling || arbeider) return;
+    const { navn } = handling;
+    omgang.current += 1;
+    const denne = omgang.current;
+    settTilstand({ type: 'arbeider', handling: navn });
     try {
-      const { lagPdf } = await pdf.bruk();
-      const data = await lagPdf(grunnlag, maaler);
-      // Lukket underveis betyr avbrutt. Da skal det ikke dukke opp en fil etterpå.
-      if (!vindu.current?.open) return;
-      const navn = filnavn(visningstittel(grunnlag.dokument), 'pdf');
-      lastNed(new Blob([new Uint8Array(data)], { type: 'application/pdf' }), navn);
-      settTilstand({ type: 'ferdig', navn });
+      const fullfor = await handling.utfor();
+      if (denne !== omgang.current) return;
+      settTilstand({ type: 'ferdig', handling: navn, kvittering: fullfor() });
+      huskFormat(format);
     } catch (feil) {
-      visFeil(feil);
+      if (denne !== omgang.current) return;
+      settTilstand(forklar(feil, navn));
+      if (feil instanceof Utklippsfeil) {
+        tekstfelt.current?.focus();
+        tekstfelt.current?.select();
+      }
     }
   };
 
-  const ark = grunnlag?.ombryting.ark ?? [];
-  const maaLastePaaNytt = tilstand.type === 'feil' && tilstand.nyLasting;
-  const { ikon, tekst } = knapp(tilstand);
+  const sider = grunnlag?.ombryting.ark.length ?? 0;
+  const bilder = grunnlag?.numre.bilder.size ?? 0;
   return (
-    <dialog ref={vindu} className="eksport" aria-labelledby="eksport-tittel" onClose={lukk}>
+    <dialog
+      ref={vindu}
+      className="eksport"
+      aria-labelledby="eksport-tittel"
+      onClose={() => {
+        omgang.current += 1;
+        lukk();
+      }}
+    >
       <header>
         <h2 id="eksport-tittel">Eksporter</h2>
-        <p>{ark.length === 1 ? '1 side' : `${ark.length} sider`}</p>
+        <p>
+          {format.id === 'pdf'
+            ? antall(sider, 'side', 'sider')
+            : bilder > 0 && antall(bilder, 'bilde', 'bilder')}
+        </p>
         <Knapp navn="Lukk" ikon="lukk" vedKlikk={() => vindu.current?.close()} />
       </header>
       <section
-        className="eksport-ark"
+        key={format.id}
+        className="eksport-visning"
         aria-label="Forhåndsvisning"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: må kunne rulles med tastaturet
         tabIndex={0}
       >
-        {grunnlag &&
-          ark.map((a, i) => (
-            <Arkbilde
-              key={`${a.start.blokk}-${a.start.kommentarId}-${a.start.tegn}`}
-              ark={a}
-              navn={`Side ${i + 1} av ${ark.length}`}
-              {...{ grunnlag, maaler, visFeil }}
-            />
-          ))}
+        {valg && (
+          <Forhandsvisning
+            {...{ ...valg, format, tekstfelt, visFeil }}
+            velgBilde={(id) => {
+              nullstill();
+              settBildeId(id);
+            }}
+          />
+        )}
       </section>
-      <aside>
-        <div className="eksport-innhold">
+      {/* Et skjema gjør at Enter virker fra formatvalget også. */}
+      <form
+        onSubmit={(hendelse: SubmitEvent) => {
+          hendelse.preventDefault();
+          void utfor(hoved);
+        }}
+      >
+        <Formatvalg
+          valgt={format}
+          utenBilder={!!grunnlag && bilder === 0}
+          velg={(nytt) => {
+            nullstill();
+            settFormat(nytt);
+          }}
+        />
+        <aside className="eksport-innhold">
           {grunnlag && <Utelatt utelatelser={grunnlag.utelatelser} />}
-          <p>Teksten deles slik den står. Se gjennom sidene før du sender dem.</p>
-        </div>
+          <p>Teksten deles slik den står. Se gjennom innholdet før du sender det.</p>
+        </aside>
         <div className="eksport-valg">
           <div role="status">
             {tilstand.type === 'ferdig' && (
               <p>
-                <Ikon navn="hake" liten /> Nettleseren laster ned «{tilstand.navn}».
+                <Ikon navn="hake" liten /> {tilstand.kvittering}
               </p>
             )}
           </div>
@@ -131,18 +191,59 @@ export function Eksportvindu({
               <Ikon navn="advarsel" liten /> {tilstand.melding}
             </p>
           )}
-          <button
-            ref={hovedknapp}
-            type="button"
-            className="hovedknapp"
-            aria-disabled={tilstand.type === 'arbeider'}
-            onClick={() => (maaLastePaaNytt ? location.reload() : void lastNedPdf())}
-          >
-            <Ikon navn={ikon} />
-            {tekst}
-          </button>
+          {[hoved, ...andre].map((handling, i) => {
+            const erHoved = i === 0;
+            const { ikon, tekst } = handling
+              ? utseende(handling, tilstand, erHoved)
+              : { ikon: 'pdf', tekst: 'Klargjør …' };
+            return (
+              <button
+                key={erHoved ? 'hoved' : handling?.navn}
+                ref={erHoved ? hovedknapp : undefined}
+                type={erHoved ? 'submit' : 'button'}
+                className={erHoved ? 'hovedknapp' : 'sideknapp'}
+                aria-disabled={arbeider}
+                onClick={erHoved ? undefined : () => void utfor(handling)}
+              >
+                <Ikon navn={ikon} />
+                {tekst}
+              </button>
+            );
+          })}
         </div>
-      </aside>
+      </form>
     </dialog>
+  );
+}
+
+function Formatvalg({
+  valgt,
+  utenBilder,
+  velg,
+}: {
+  valgt: Format;
+  utenBilder: boolean;
+  velg: (format: Format) => void;
+}) {
+  return (
+    <fieldset className="eksport-formater">
+      <legend>Format</legend>
+      {formater.map((format) => (
+        <label key={format.id}>
+          <input
+            type="radio"
+            name="format"
+            checked={format.id === valgt.id}
+            disabled={utenBilder && format.id === 'png'}
+            onChange={() => velg(format)}
+          />
+          <Ikon navn={format.ikon} />
+          <span>{format.navn}</span>
+          <small>
+            {utenBilder && format.id === 'png' ? 'Dokumentet har ingen bilder' : format.forklaring}
+          </small>
+        </label>
+      ))}
+    </fieldset>
   );
 }

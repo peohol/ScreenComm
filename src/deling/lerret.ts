@@ -44,20 +44,23 @@ export async function tegnPaaLerret(
   }
 }
 
-/** Ett ark på hvit bunn. `skala` er piksler per punkt. */
-export async function tegnArk(
-  ark: Ark,
+/** Et ark, eller et bilde med forklaring. Mål og elementer i punkt. */
+export type Tegneflate = Pick<Ark, 'bredde' | 'hoyde' | 'elementer'>;
+
+/** Tegner på hvit bunn. `skala` er piksler per punkt. */
+export async function tegnFlate(
+  { bredde, hoyde, elementer }: Tegneflate,
   skala: number,
   grunnlag: Pick<Delingsgrunnlag, 'bilde'>,
   maaler: Tekstmaaler,
 ): Promise<OffscreenCanvas> {
-  const flate = new OffscreenCanvas(Math.round(ark.bredde * skala), Math.round(ark.hoyde * skala));
+  const flate = new OffscreenCanvas(Math.round(bredde * skala), Math.round(hoyde * skala));
   const ctx = flate.getContext('2d');
-  if (!ctx) throw new Error('Nettleseren kunne ikke tegne arket');
+  if (!ctx) throw new Error('Nettleseren kunne ikke tegne innholdet');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, flate.width, flate.height);
   ctx.scale(skala, skala);
-  await tegnPaaLerret(ctx, ark.elementer, grunnlag, maaler);
+  await tegnPaaLerret(ctx, elementer, grunnlag, maaler);
   return flate;
 }
 
