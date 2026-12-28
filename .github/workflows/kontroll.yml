@@ -63,6 +63,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - run: npx playwright test lagring.spec oppstart --project app --repeat-each 15 # MIDLERTIDIG
       # Viser hva som sto på siden da prøven feilet, så feilen kan forstås rett fra loggen.
       - if: failure()
         run: find test-results -name error-context.md -exec cat {} +
