@@ -294,3 +294,57 @@ describe('tekstboks med peker', () => {
     expect(lesbarTekstfarge('#1F66E5')).toBe('#FFFFFF');
   });
 });
+
+describe('siktet, som lupen viser', () => {
+  const former = [
+    'rektangel',
+    'ellipse',
+    'pil',
+    'linje',
+    'frihand',
+    'tekstboks',
+    'tekstboks-peker',
+  ];
+
+  it('er punktet håndtaket faktisk havner på, også med lås og forbi motsatt side', () => {
+    for (const verktoy of former) {
+      const objekt = tegn(verktoy, [
+        [300, 300],
+        [400, 340],
+        [500, 360],
+      ]) as Objekt;
+      const regler = reglerFor(objekt);
+      for (const { id } of regler.haandtak(objekt, omgivelser)) {
+        for (const til of [
+          { x: 640, y: 390 },
+          { x: 120, y: 200 },
+        ]) {
+          for (const laast of [false, true]) {
+            const sikt = regler.sikt?.(objekt, id, til, laast) ?? til;
+            const slapp = regler.dra(objekt, id, til, laast, omgivelser);
+            // Å dra uten lås rett til siktet gir det samme.
+            const direkte = regler.dra(objekt, id, sikt, false, omgivelser);
+            const naer = JSON.parse(JSON.stringify(slapp), (_, v) =>
+              typeof v === 'number' ? expect.closeTo(v, 6) : v,
+            );
+            expect(direkte, `${verktoy} ${id} ${laast}`).toEqual(naer);
+          }
+        }
+      }
+    }
+  });
+
+  it('er hjørnet eller enden når noe tegnes, og målet når en boks med peker trekkes ut', () => {
+    const [fra, til] = [
+      { x: 100, y: 100 },
+      { x: 300, y: 150 },
+    ];
+    const sikt = (id: string, laast: boolean) => finnVerktoy(id)?.sikt?.(fra, til, laast);
+    expect(sikt('rektangel', false)).toEqual(til);
+    expect(sikt('rektangel', true)).toEqual({ x: 300, y: 300 });
+    expect(sikt('tekstboks-peker', true)).toEqual(fra);
+    expect(sikt('frihand', false)).toBeUndefined();
+    // Nærmeste retning for (200, 50) er vannrett.
+    expect(sikt('pil', true)?.y).toBeCloseTo(100, 9);
+  });
+});

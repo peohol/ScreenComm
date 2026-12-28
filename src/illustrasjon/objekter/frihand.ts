@@ -11,7 +11,7 @@ import {
   strekutseende,
   type Verktoy,
 } from './regler';
-import { draRekt, HJORNER, rekthaandtak } from './rekthaandtak';
+import { draRekt, HJORNER, rekthaandtak, siktRekt } from './rekthaandtak';
 
 type Frihand = ObjektAv<'frihand'>;
 
@@ -40,6 +40,7 @@ export const frihand: Objektregler<Frihand> = {
       })),
     };
   },
+  sikt: (o, id, til, laast) => siktRekt(omsluttende(o.punkter), id, til, laast),
   utseende: strekutseende,
   medUtseende: medStrek,
 };

@@ -167,6 +167,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Ligger oppå en annen flate, og ikke i en linje. */
+.knapp.svevende {
+  padding-inline: var(--luft-4) var(--luft-5);
+  background-color: var(--flate);
+  box-shadow: var(--skygge-meny);
+  font: var(--vekt-middels) var(--tekst-s) / 1 var(--skrift-ui);
+}
+
 .knapp:hover {
   background: var(--peker-over);
 }
@@ -199,11 +207,19 @@ body {
 
 .beskjed {
   position: fixed;
-  z-index: var(--lag-tips);
   inset: auto 0 calc(100dvh - var(--skall-topp, 0px) - var(--skall-hoyde, 100dvh) + var(--luft-7));
-  display: grid;
-  justify-items: center;
+  box-sizing: border-box;
+  inline-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   pointer-events: none;
+
+  &:popover-open {
+    display: grid;
+    justify-items: center;
+  }
 
   & p {
     max-inline-size: min(28rem, 100vw - 2 * var(--luft-6));

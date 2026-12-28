@@ -1,19 +1,27 @@
+import type { ReactNode } from 'react';
 import type { Illustrasjon as Data } from '../dokument/skjema';
 import type { Ark } from '../gjengivelse/ombryting';
 import { arkskille } from '../redigering/avledet';
 import type { Redaktor } from '../redigering/redaktor';
+import { Storflate } from './Storflate';
 import { Tegneflate } from './Tegneflate';
+import { erStor } from './tilstand';
 
 /** Bildet med markeringer, og kommentarlisten under. Størrelsen bestemmes av ombrytingen. */
 export function Illustrasjon({
   data,
   blokk,
   redaktor,
+  visningszoom,
+  knapperIStor,
   bildeadresse,
 }: {
   data: Data;
   blokk: number;
   redaktor: Redaktor;
+  visningszoom: number;
+  /** Knappene som ligger oppå den store redigeringsflaten. */
+  knapperIStor?: ReactNode;
   bildeadresse: (id: string) => string;
 }) {
   const { ombryting, nummerering, synlighet } = redaktor.avledet;
@@ -21,6 +29,7 @@ export function Illustrasjon({
   const synlig = synlighet.get(data.id)?.synlig;
   if (!plass || !synlig) return null;
   const nummer = nummerering.bilder.get(data.id);
+  const navn = `Bilde ${nummer}`;
 
   /** Hele listen, med bildeteksten, begynner på neste ark når ingenting av den får plass. */
   const listestart = ({ start }: Ark) =>
@@ -34,7 +43,24 @@ export function Illustrasjon({
 
   return (
     <>
-      <Tegneflate {...{ data, plass, redaktor, bildeadresse }} navn={`Bilde ${nummer}`} />
+      {erStor(redaktor.tilstand, data.id) ? (
+        <>
+          {/* Holder av plassen, så dokumentet står i ro til brukeren kommer tilbake. */}
+          <div style={{ width: `${plass.bredde}pt`, height: `${plass.hoyde}pt` }} />
+          <Storflate {...{ plass, redaktor }} id={data.id} navn={navn} knapper={knapperIStor}>
+            {(utsnitt) => (
+              <Tegneflate
+                {...{ data, redaktor, bildeadresse, navn }}
+                plass={utsnitt}
+                visningszoom={1}
+                stor
+              />
+            )}
+          </Storflate>
+        </>
+      ) : (
+        <Tegneflate {...{ data, plass, redaktor, visningszoom, bildeadresse, navn }} />
+      )}
       {synlig.kommentarer.length > 0 && (
         <>
           {skilleForListe !== null && <Arkskille hoyde={skilleForListe} />}

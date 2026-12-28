@@ -9,6 +9,7 @@ import { medNyPeker, medTekst, NY_PEKER } from './objekter/tekstboks';
 import { utseendeFor } from './standardvalg';
 import {
   aktivIllustrasjon,
+  erStor,
   erTom,
   INGEN_VALGT,
   omgivelserFor,
@@ -192,14 +193,28 @@ export const velgObjekt =
     return true;
   };
 
-/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg. */
+/** Åpner den aktive illustrasjonen i den store flaten. En ny boks uten tekst blir ikke med. */
+export const apneStor: Command = (state, dispatch) => {
+  if (!aktivIllustrasjon(state) || erStor(state)) return false;
+  dispatch?.(settTegning(state.tr, { stor: true, ...(tegningAv(state).nytt && INGEN_VALGT) }));
+  return true;
+};
+
+export const lukkStor: Command = (state, dispatch) => {
+  if (!erStor(state)) return false;
+  dispatch?.(settTegning(state.tr, { stor: false }));
+  return true;
+};
+
+/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg
+ * og fra den store flaten til dokumentet. */
 export const avbryt: Command = (state, dispatch) => {
   if (!aktivIllustrasjon(state)) return false;
   const { valgt, skriver, verktoy } = tegningAv(state);
   if (skriver) return velgFerdigBoks(state, dispatch);
   if (valgt) dispatch?.(settTegning(state.tr, INGEN_VALGT));
   else if (verktoy !== VELG) dispatch?.(settTegning(state.tr, { verktoy: VELG }));
-  else return false;
+  else return lukkStor(state, dispatch);
   return true;
 };
 
@@ -281,8 +296,12 @@ export const brukVerktoy =
     return !!objekt && settInn(ill.id, objekt, true)(state, dispatch);
   };
 
-export const vekslLaas: Command = (state, dispatch) => {
-  if (!aktivIllustrasjon(state)) return false;
-  dispatch?.(settTegning(state.tr, { laast: !tegningAv(state).laast }));
-  return true;
-};
+const veksle =
+  (bryter: 'laast' | 'lupe'): Command =>
+  (state, dispatch) => {
+    if (!aktivIllustrasjon(state)) return false;
+    dispatch?.(settTegning(state.tr, { [bryter]: !tegningAv(state)[bryter] }));
+    return true;
+  };
+export const vekslLaas = veksle('laast');
+export const vekslLupe = veksle('lupe');

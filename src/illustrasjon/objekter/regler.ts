@@ -42,6 +42,11 @@ export interface Objektregler<O extends Objekt = Objekt> {
   haandtak: (objekt: O, omgivelser: Omgivelser) => Haandtak[];
   /** Resultatet av å dra håndtaket fra slik objektet er, til punktet. */
   dra: (objekt: O, haandtak: string, til: Punkt, laast: boolean, omgivelser: Omgivelser) => O;
+  /**
+   * Punktet håndtaket faktisk havner på når det dras til `til`. Lupen viser dette. Kan utelates når
+   * det alltid er `til`.
+   */
+  sikt?: (objekt: O, haandtak: string, til: Punkt, laast: boolean) => Punkt;
   utseende: (objekt: O, omgivelser: Omgivelser) => Partial<Utseende>;
   medUtseende: (objekt: O, endring: Partial<Utseende>, omgivelser: Omgivelser) => O;
 }
@@ -70,6 +75,11 @@ export interface Verktoy {
   klikk?: true;
   /** Et drag tegner alltid, også når det starter på det valgte objektet. */
   tegnerOver?: true;
+  /**
+   * Punktet et drag treffer, vist i lupen. Verktøy uten dette, som frihånd, peker ikke på ett
+   * bestemt sted.
+   */
+  sikt?: (fra: Punkt, til: Punkt, laast: boolean) => Punkt;
   /**
    * Objektet draget har laget så langt, eller null når det er for lite. Kalles ved hver
    * bevegelse med alle punktene, så et avbrutt drag ikke har noe å rydde opp.

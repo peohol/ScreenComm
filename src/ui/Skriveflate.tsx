@@ -18,6 +18,7 @@ import type { Redaktor } from '../redigering/redaktor';
 import { Oppfordring } from './Oppfordring';
 import './skriveflate.css';
 import { Drahandtak } from './bilder/Drahandtak';
+import { Tilbakeknapp } from './tegning/Tilbakeknapp';
 
 const PIKSLER_PER_PUNKT = 96 / 72;
 const STAENDE = arkmaal('staende');
@@ -104,6 +105,7 @@ export function Skriveflate({
       ref={bord}
       className="skrivebord"
       data-modus={modus}
+      data-synsfelt=""
       data-smal={flate < STAENDE.bredde || undefined}
       onPointerDown={(e) => settMarkorFraMargen(e, redaktor)}
     >
@@ -157,7 +159,11 @@ export function Skriveflate({
         return createPortal(
           <>
             <Drahandtak id={id} redaktor={redaktor} />
-            <Illustrasjon {...{ data, blokk, redaktor, bildeadresse }} />
+            <Illustrasjon
+              {...{ data, blokk, redaktor, bildeadresse }}
+              visningszoom={zoom}
+              knapperIStor={<Tilbakeknapp redaktor={redaktor} />}
+            />
           </>,
           sted,
           id,

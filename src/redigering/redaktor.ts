@@ -19,6 +19,7 @@ import { angrevern } from './angrevern';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
 import { flyttIllustrasjon, unikeIder } from './flytting';
+import { beholdUtvalg } from './fokus';
 import {
   type Angretrinn,
   angretrinn,
@@ -105,6 +106,7 @@ export class Redaktor {
       plassholdere,
       skrivUnder,
       klikkUnder,
+      beholdUtvalg(),
       unikeIder,
       bildeinnsetting((filer) => this.settInnBilder(filer)),
       avledet(valg.maaler),

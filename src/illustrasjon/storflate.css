@@ -1,0 +1,58 @@
+/* Den store redigeringsflaten ligger i topplaget, over dokumentet og under menyene. Plassen
+   settes av Storflate.tsx, så den dekker skrivebordet og lar verktøylinjen stå. */
+
+.storflate {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  outline: none;
+  background: var(--underlag);
+  color: var(--blekk);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  --visningszoom: 1;
+
+  &[data-griper] {
+    cursor: grabbing;
+  }
+
+  & > .tegneflate {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Hånden tar tak i alt, også det som er valgt. */
+  &:is([data-panorer], [data-griper]) :is(.tegneflate, .objekt, .haandtak) {
+    pointer-events: none;
+  }
+
+  & .tegning[data-valgt] {
+    outline: none;
+  }
+}
+
+.storflateknapper {
+  position: absolute;
+  inset: var(--luft-5) auto auto var(--luft-5);
+  display: flex;
+  gap: var(--luft-2);
+  cursor: default;
+}
+
+/* Arket bildet ligger på. Synes bare når noe er satt utenfor bildet. */
+.plate {
+  fill: var(--ark);
+}
+
+/* Resten av dokumentet er dekket, og skal ikke kunne nås med Tab. */
+.dokument:has(.storflate) :is(.drahandtak, .kommentarer, figure:not(:has(.storflate))) {
+  visibility: hidden;
+}

@@ -1,5 +1,5 @@
 import type { ObjektAv, Punkt } from '../../dokument/skjema';
-import { laasRetning, pluss } from '../../geometri/laas';
+import { pluss, siktRetning } from '../../geometri/laas';
 import { avstandTilLinje } from '../../geometri/treff';
 import {
   fellesfelt,
@@ -23,6 +23,9 @@ const ende = (id: string, navn: string, punkt: Punkt): Haandtak => ({
 
 const verktoyFor = (spisser: Linje['spisser']) => (spisser === 'ingen' ? 'linje' : 'pil');
 
+const sikt = (o: Linje, id: string, til: Punkt, laast: boolean) =>
+  siktRetning(id === 'fra' ? o.til : o.fra, til, laast);
+
 export const linje: Objektregler<Linje> = {
   navn: (o) => (o.spisser === 'ingen' ? 'Linje' : 'Pil'),
   verktoy: (o) => verktoyFor(o.spisser),
@@ -30,10 +33,8 @@ export const linje: Objektregler<Linje> = {
   // Pilspissen er bredere enn streken, så den skal også kunne treffes.
   treffer: (o, p, margin) => avstandTilLinje(p, o.fra, o.til) <= margin + o.tykkelse,
   haandtak: (o) => [ende('fra', 'Start', o.fra), ende('til', 'Slutt', o.til)],
-  dra: (o, id, til, laast) =>
-    id === 'fra'
-      ? { ...o, fra: laast ? laasRetning(o.til, til) : til }
-      : { ...o, til: laast ? laasRetning(o.fra, til) : til },
+  dra: (o, id, til, laast) => ({ ...o, [id === 'fra' ? 'fra' : 'til']: sikt(o, id, til, laast) }),
+  sikt,
   utseende: (o, omgivelser) => ({ ...strekutseende(o, omgivelser), spisser: o.spisser }),
   medUtseende: (o, endring, omgivelser) => ({
     ...medStrek(o, endring, omgivelser),
@@ -48,10 +49,10 @@ const linjeverktoy = (id: string, navn: string, spisser: Linje['spisser']): Verk
   egenskaper: ['farge', 'tykkelse', 'spisser', 'dekkevne'],
   standard: { spisser },
   medValg: (u) => verktoyFor(u.spisser),
+  sikt: siktRetning,
   lag: (punkter, g) => {
     const [fra] = punkter;
-    const siste = punkter.at(-1) ?? fra;
-    const til = g.laast ? laasRetning(fra, siste) : siste;
+    const til = siktRetning(fra, punkter.at(-1) ?? fra, g.laast);
     if (Math.hypot(til.x - fra.x, til.y - fra.y) < g.punkt) return null;
     return {
       ...fellesfelt(g),

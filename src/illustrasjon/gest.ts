@@ -24,6 +24,8 @@ export interface Gest {
   /** Bildet slik det blir om draget slutter her, eller null når det ikke gir noe. */
   vis: (punkter: readonly [Punkt, ...Punkt[]], laast: boolean) => Illustrasjon | null;
   ferdig: (vist: Illustrasjon) => void;
+  /** Punktet som registreres, og som lupen viser. Mangler når draget ikke peker på ett sted. */
+  sikt?: ((punkter: readonly [Punkt, ...Punkt[]], laast: boolean) => Punkt) | undefined;
   /** Pekeren ble sluppet uten at den hadde flyttet seg. */
   klikk: () => void;
 }
@@ -44,6 +46,7 @@ export function tegn(
     illustrasjon: ill,
     utseende: utseendeFor(tegningAv(redaktor.tilstand).valg, verktoy.id),
   };
+  const sikt = verktoy.sikt ?? ((_, til) => til);
   const sett = (objekt: Objekt | null | undefined, autobredde: boolean) =>
     redaktor.utfor(
       objekt ? settInn(ill.id, objekt, autobredde) : velgObjekt(ill.id, truffet?.id ?? null),
@@ -53,6 +56,7 @@ export function tegn(
       const objekt = verktoy.lag(punkter, { ...grunnlag, laast });
       return objekt && { ...ill, objekter: [...ill.objekter, objekt] };
     },
+    sikt: verktoy.sikt && ((punkter, laast) => sikt(punkter[0], siste(punkter), laast)),
     ferdig: (vist) => {
       const objekt = vist.objekter.at(-1);
       sett(objekt, objekt?.type === 'tekstboks' && objekt.pekere.length > 0);
@@ -120,15 +124,17 @@ export function draHaandtak(
       dispatch?.(tegneendring(state, ill.id, (naa) => naa, { haandtak: id }));
       return true;
     });
+  const regler = reglerFor(objekt);
+  const treffpunkt = (punkter: readonly [Punkt, ...Punkt[]]) =>
+    haandtak.id === NY_PEKER ? siste(punkter) : pluss(siste(punkter), dx, dy);
   return {
     vis: (punkter, laast) => {
-      const til = pluss(
-        siste(punkter),
-        haandtak.id === NY_PEKER ? 0 : dx,
-        haandtak.id === NY_PEKER ? 0 : dy,
-      );
-      const ny = reglerFor(objekt).dra(objekt, haandtak.id, til, laast, omgivelser);
+      const ny = regler.dra(objekt, haandtak.id, treffpunkt(punkter), laast, omgivelser);
       return medObjekt(ill, plassertHer(ny, ill));
+    },
+    sikt: (punkter, laast) => {
+      const til = treffpunkt(punkter);
+      return regler.sikt?.(objekt, haandtak.id, til, laast) ?? til;
     },
     ferdig: (vist) => {
       const ny = finn(vist, objekt.id);

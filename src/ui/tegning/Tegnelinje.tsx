@@ -4,10 +4,11 @@ import { brukVerktoy, gjeldendeVerktoy, settUtseende } from '../../illustrasjon/
 import { reglerFor } from '../../illustrasjon/objekter/register';
 import type { Utseende } from '../../illustrasjon/objekter/regler';
 import { utseendeFor } from '../../illustrasjon/standardvalg';
-import { tegningAv, VELG, valgtObjekt } from '../../illustrasjon/tilstand';
+import { erStor, tegningAv, VELG, valgtObjekt } from '../../illustrasjon/tilstand';
 import { bildekommandoer } from '../../kommandoer/bilde';
 import type { Kommando } from '../../kommandoer/kommando';
-import { laasretning, objektkommandoer, verktoykommandoer } from '../../kommandoer/tegning';
+import { storflatekommandoer } from '../../kommandoer/storflate';
+import { laasretning, lupe, objektkommandoer, verktoykommandoer } from '../../kommandoer/tegning';
 import type { Redaktor } from '../../redigering/redaktor';
 import { Fargerad } from '../Fargerad';
 import { Ikon } from '../Ikon';
@@ -33,6 +34,9 @@ const fargeAv = (verdi: string) =>
 const viktighet = (nummer: number) => 2 * nummer + 1;
 const SLETT = 2;
 const FARGE = 4;
+/** Den store flaten er viktigst på smal skjerm, der bildet er lite. */
+const STOR = 8;
+const LUPE = 50;
 const SENERE = 100;
 
 /**
@@ -42,6 +46,7 @@ const SENERE = 100;
 export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
   const { leggTilPeker, fjernPeker, dupliser, flyttForover, flyttBakover, slettObjekt } =
     objektkommandoer;
+  const { redigerBilde, panorer } = storflatekommandoer;
   const valgt = valgtObjekt(redaktor.tilstand);
   const pekere = valgt?.objekt.type === 'tekstboks';
   const enkel = (k: Kommando, gruppe: string, viktig: number) =>
@@ -58,6 +63,8 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
       knapp: <Verktoyknapp kommando={k} redaktor={redaktor} />,
     })),
     ...egenskaper(redaktor),
+    enkel(lupe, 'syn', LUPE),
+    enkel(erStor(redaktor.tilstand) ? panorer : redigerBilde, 'syn', STOR),
     ...(pekere ? [enkel(leggTilPeker, 'objekt', SENERE)] : []),
     ...(valgt ? [enkel(dupliser, 'objekt', SENERE), enkel(slettObjekt, 'objekt', SLETT)] : []),
     enkel(bildekommandoer.settInnBilde, 'sett-inn', SENERE),

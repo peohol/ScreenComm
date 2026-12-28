@@ -1,7 +1,7 @@
 import type { ObjektAv } from '../../dokument/skjema';
 import { trefferRekt } from '../../geometri/treff';
 import type { Objektregler } from './regler';
-import { ALLE_SIDER, draRekt, flyttRekt, HJORNER, rekthaandtak } from './rekthaandtak';
+import { ALLE_SIDER, draRekt, flyttRekt, HJORNER, rekthaandtak, siktRekt } from './rekthaandtak';
 
 /** Sladd er alltid helt dekkende og har ikke noe utseende å velge. */
 export const sladd: Objektregler<ObjektAv<'sladd'>> = {
@@ -9,6 +9,7 @@ export const sladd: Objektregler<ObjektAv<'sladd'>> = {
   verktoy: () => 'sladd',
   flytt: (o, dx, dy) => ({ ...o, rekt: flyttRekt(o.rekt, dx, dy) }),
   dra: (o, id, til, laast) => ({ ...o, rekt: draRekt(o.rekt, id, til, laast) }),
+  sikt: (o, id, til, laast) => siktRekt(o.rekt, id, til, laast),
   haandtak: (o) => rekthaandtak(o.rekt, ALLE_SIDER),
   treffer: (o, p, margin) => trefferRekt(p, o.rekt, margin, true),
   utseende: () => ({}),
@@ -25,6 +26,7 @@ export const utsnitt: Objektregler<ObjektAv<'utsnitt'>> = {
     const maal = draRekt(o.maal, id, til, true);
     return maal.bredde > 0 && maal.hoyde > 0 ? { ...o, maal } : o;
   },
+  sikt: (o, id, til) => siktRekt(o.maal, id, til, true),
   haandtak: (o) => rekthaandtak(o.maal, HJORNER),
   treffer: (o, p, margin) => trefferRekt(p, o.maal, margin, true),
   utseende: (o, { punkt }) => ({
