@@ -2,6 +2,8 @@
 
 Lim inn et skjermbilde, pek på detaljen, skriv hva du mener, og del resultatet med et menneske eller en KI-agent.
 
+**[Åpne ScreenComm](https://screencomm.vercel.app)**
+
 Appen er under bygging. Fremdriften står i [sak #1](https://github.com/peohol/ScreenComm/issues/1).
 
 Alt skjer i nettleseren. Dokumenter og bilder sendes ikke noe sted.
