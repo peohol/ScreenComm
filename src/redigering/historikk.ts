@@ -1,6 +1,7 @@
-import { closeHistory } from 'prosemirror-history';
+import { closeHistory, redo, undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import {
+  type Command,
   type EditorState,
   NodeSelection,
   Plugin,
@@ -75,3 +76,33 @@ export function illustrasjonsendring(
   if (samle === null || samle !== nokkel.getState(state)) closeHistory(tr);
   return tr.setMeta(nokkel, samle);
 }
+
+/**
+ * Historikken setter markøren ved siden av det som ble endret. Var det et bilde, skal det være
+ * valgt, ellers faller brukeren ut av bildet og kommentaren midt i en rekke angringer.
+ */
+const medBildevalg =
+  (kommando: Command): Command =>
+  (state, send, visning) =>
+    kommando(
+      state,
+      send &&
+        ((tr) => {
+          let endret: { fra: number; til: number } | null = null;
+          tr.mapping.maps.at(-1)?.forEach((_, __, fra, til) => {
+            endret = { fra, til };
+          });
+          send(velgBildeI(tr, endret));
+        }),
+      visning,
+    );
+
+function velgBildeI(tr: Transaction, omraade: { fra: number; til: number } | null): Transaction {
+  const node = omraade && tr.doc.nodeAt(omraade.fra);
+  return node && erIllustrasjon(node) && omraade.til === omraade.fra + node.nodeSize
+    ? tr.setSelection(NodeSelection.create(tr.doc, omraade.fra))
+    : tr;
+}
+
+export const angre = medBildevalg(undo);
+export const gjorOm = medBildevalg(redo);

@@ -12,7 +12,10 @@ export const angrevern = new Plugin({
       beforeinput(visning, hendelse) {
         const { ownerDocument: side } = visning.dom;
         if (!hendelse.inputType.startsWith('history')) return false;
-        if (!side.activeElement?.matches('input, textarea') && !side.querySelector(VINDU)) {
+        if (
+          !side.activeElement?.matches('input, textarea, .kommentarfelt') &&
+          !side.querySelector(VINDU)
+        ) {
           return false;
         }
         hendelse.preventDefault();

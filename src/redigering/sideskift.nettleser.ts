@@ -58,10 +58,33 @@ const mobilbilde: Dokument = {
   ],
 };
 
+/** Én kommentar som er lengre enn to hele ark, med både linjeskift og linjer som brytes. */
+const langKommentar: Dokument = {
+  ...mobilbilde,
+  blokker: [
+    { type: 'tekst', stil: 'brodtekst', liste: null, innhold: [{ tekst: 'Se på dette:' }] },
+    {
+      ...nyIllustrasjon('b', { bredde: 1600, hoyde: 900 }),
+      kommentarer: [6, 170, 6].map((antall, i) => ({
+        id: `m${i}`,
+        punkt: { x: 100, y: 100 * i + 20 },
+        tekst: Array.from(
+          { length: antall },
+          (_, n) => `${SETNINGER[(n + i) % 4]}${n % 5 === 4 ? '\n' : ' '}`,
+        )
+          .join('')
+          .trim(),
+        farge: '#a3195b',
+      })),
+    },
+  ],
+};
+
 for (const [navn, dokument] of [
   ['testdokumentet', testdokument],
   ['et langt dokument', langt],
   ['et mobilbilde med mange kommentarer', mobilbilde],
+  ['en kommentar over flere ark', langKommentar],
 ] as const) {
   test(`sideskiftene i ${navn} faller likt på skjermen og i ombrytingen`, async ({ page }) => {
     await visTestdokument(page, dokument);
@@ -87,3 +110,40 @@ for (const [navn, dokument] of [
     expect(avvik.filter((a) => Math.abs(a) >= 1)).toEqual([]);
   });
 }
+
+test('en lang kommentar deles ved det samme tegnet på skjermen og i ombrytingen', async ({
+  page,
+}) => {
+  await visTestdokument(page, langKommentar);
+  const deler = await page.evaluate(() => {
+    const { redaktor } = window as unknown as { redaktor: Redaktor };
+    const skiller = [...document.querySelectorAll('.arkskille')].map((e) =>
+      e.getBoundingClientRect(),
+    );
+    return redaktor.avledet.ombryting.ark.slice(1).map(({ start }, i) => {
+      const felt = document.querySelector(`[data-kommentar="${start.kommentarId}"] .kommentarfelt`);
+      // Hvert tegn i teksten, og linjeskiftene, med plassen de har på skjermen.
+      const plasser: DOMRect[] = [];
+      for (const node of felt?.childNodes ?? []) {
+        for (let n = 0; n < (node.nodeName === 'BR' ? 1 : (node.textContent ?? '').length); n++) {
+          const omraade = document.createRange();
+          if (node.nodeName === 'BR') omraade.selectNode(node);
+          else {
+            omraade.setStart(node, n);
+            omraade.setEnd(node, n + 1);
+          }
+          plasser.push(omraade.getBoundingClientRect());
+        }
+      }
+      const skille = skiller[i] as DOMRect;
+      return {
+        midtI: start.tegn > 0,
+        // Mellomrommet på slutten av linjen kan henge utenfor, så se på tegnet foran det.
+        forOver: (plasser[start.tegn - 2]?.bottom ?? Infinity) <= skille.top + 1,
+        resten: (plasser[start.tegn]?.top ?? 0) >= skille.bottom - 1,
+      };
+    });
+  });
+  expect(deler.length).toBeGreaterThanOrEqual(3);
+  expect(deler).toEqual(deler.map(() => ({ midtI: true, forOver: true, resten: true })));
+});

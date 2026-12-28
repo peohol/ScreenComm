@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { nyIllustrasjon } from '../../dokument/lag';
 import type { Objekt, Punkt } from '../../dokument/skjema';
+import { lesbarTekstfarge } from '../../gjengivelse/lesbarhet';
 import { testmaaler } from '../../test/fonter';
 import { jevnUt } from './frihand';
 import { finnVerktoy, GRUNNUTSEENDE, reglerFor, VERKTOY } from './register';
-import type { Tegnegrunnlag } from './regler';
-import { lesbarTekstfarge, medTekst, NY_PEKER, type Tekstboks } from './tekstboks';
+import type { Markering, Tegnegrunnlag } from './regler';
+import { medTekst, NY_PEKER, type Tekstboks } from './tekstboks';
 
 const omgivelser = { punkt: 2, maaler: testmaaler };
 const grunnlag = (verktoy: string, laast = false): Tegnegrunnlag => ({
@@ -15,7 +16,7 @@ const grunnlag = (verktoy: string, laast = false): Tegnegrunnlag => ({
   utseende: { ...GRUNNUTSEENDE, ...finnVerktoy(verktoy)?.standard },
   laast,
 });
-const tegn = (verktoy: string, punkter: [number, number][], laast = false): Objekt | null => {
+const tegn = (verktoy: string, punkter: [number, number][], laast = false): Markering | null => {
   const [forste, ...resten] = punkter.map(([x, y]): Punkt => ({ x, y }));
   return finnVerktoy(verktoy)?.lag([forste as Punkt, ...resten], grunnlag(verktoy, laast)) ?? null;
 };

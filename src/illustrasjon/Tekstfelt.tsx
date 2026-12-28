@@ -1,4 +1,4 @@
-import { redo, undo } from 'prosemirror-history';
+import type { Command } from 'prosemirror-state';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import { skriftstabel } from '../gjengivelse/fonter';
 import { TABULATOR } from '../gjengivelse/linjer';
@@ -6,6 +6,7 @@ import { TEKSTBOKSLUFT, tekstboksoppsett } from '../gjengivelse/tekstboks';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { fortsettUnder } from '../redigering/innsetting';
 import type { Redaktor } from '../redigering/redaktor';
+import { angring, forlaterSkriving } from './feltangring';
 import { useFokusTilDokumentet } from './fokus';
 import { avbryt, avsluttSkriving, skrivTekst } from './handlinger';
 import type { Tekstboks } from './objekter/tekstboks';
@@ -36,9 +37,10 @@ export function Tekstfelt({
     e.setSelectionRange(e.value.length, e.value.length);
     // Angre fra nettleserens meny eller telefonen skal gjelde dokumentet, ikke bare feltet.
     const vedInndata = (hendelse: InputEvent) => {
-      if (!hendelse.inputType.startsWith('history')) return;
+      const kommando = angring(hendelse);
+      if (!kommando) return;
       hendelse.preventDefault();
-      redaktor.utfor(hendelse.inputType === 'historyUndo' ? undo : redo);
+      redaktor.utfor(kommando);
     };
     e.addEventListener('beforeinput', vedInndata);
     return () => e.removeEventListener('beforeinput', vedInndata);
@@ -47,7 +49,7 @@ export function Tekstfelt({
   const { skrift, linjehoyde } = tekstboksoppsett(boks, maaler);
   const cqw = (lengde: number) => `${lengde * skala}cqw`;
 
-  const angre = (kommando: typeof undo) => {
+  const angre = (kommando: Command) => {
     // Før boksen har fått tekst, er det boksen selv som angres.
     redaktor.utfor(tegningAv(redaktor.tilstand).nytt ? avbryt : kommando);
   };
@@ -59,9 +61,11 @@ export function Tekstfelt({
     else if (mod && tast === 'enter') {
       redaktor.utfor(avsluttSkriving);
       redaktor.utfor(fortsettUnder);
-    } else if (mod && tast === 'z') angre(e.shiftKey ? redo : undo);
-    else if (mod && tast === 'y') angre(redo);
-    else return;
+    } else {
+      const kommando = angring(e);
+      if (!kommando) return;
+      angre(kommando);
+    }
     e.preventDefault();
   };
 
@@ -89,8 +93,7 @@ export function Tekstfelt({
       onKeyDown={vedTast}
       onBlur={({ relatedTarget }) => {
         // Et bytte av fane eller et valg i verktøylinjen avslutter ikke skrivingen.
-        const iVerktoy = relatedTarget?.closest('[role="toolbar"], .sprettflate, .tegneflate');
-        if (document.hasFocus() && !iVerktoy) redaktor.utfor(avsluttSkriving);
+        if (forlaterSkriving(relatedTarget)) redaktor.utfor(avsluttSkriving);
       }}
     />
   );
