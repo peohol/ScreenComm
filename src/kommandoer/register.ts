@@ -7,8 +7,17 @@ import { tekstkommandoer } from './tekst';
 /** Alle handlinger i appen. Nye områder legges i egne filer og tas med her. */
 export const kommandoer = { ...historikkommandoer, ...tekstkommandoer, ...bildekommandoer };
 
+/**
+ * Snarveier med Ctrl eller Cmd er alltid våre, også når handlingen ikke gjelder. Ellers prøver
+ * redigeringen samme tast uten Shift, og «Gjør om» uten noe å gjøre om blir til «Angre».
+ */
+const somSnarvei =
+  (tast: string, utfor: Command): Command =>
+  (...med) =>
+    utfor(...med) || tast.startsWith('Mod-');
+
 export const snarveier: Record<string, Command> = Object.fromEntries(
   Object.values<Kommando>(kommandoer).flatMap((k) =>
-    (k.snarveier ?? []).map((tast) => [tast, k.utfor]),
+    (k.snarveier ?? []).map((tast) => [tast, somSnarvei(tast, k.utfor)]),
   ),
 );
