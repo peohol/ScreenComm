@@ -89,6 +89,9 @@ export function arkskille(ark: Ark): number {
   return flate.hoyde - ark.brukt + marg.bunn + ARKLUFT + marg.topp;
 }
 
+/** Høyden på et arkskille, med rettingen fra `rettArkskiller`. */
+export const skillehoyde = (punkt: number) => `calc(${punkt}pt + var(--retting, 0px))`;
+
 function arkskiller(doc: Node, ark: readonly Ark[]): Decoration[] {
   const posisjoner: number[] = [];
   doc.forEach((_, pos) => {
@@ -114,6 +117,6 @@ function lagSkille(hoyde: number, inni: boolean): HTMLElement {
   const e = document.createElement(inni ? 'span' : 'div');
   e.className = 'arkskille';
   e.contentEditable = 'false';
-  e.style.height = `${hoyde}pt`;
+  e.style.height = skillehoyde(hoyde);
   return e;
 }

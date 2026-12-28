@@ -6,7 +6,7 @@ import { Ikon } from '../Ikon';
 import { fraKommando } from '../Meny';
 import { begynnFlytting } from './flyttedrag';
 
-/** Flytter hele illustrasjonen. Ligger i margen, så bildeflaten er fri til å tegne på. */
+/** Flytter hele illustrasjonen. Ligger utenfor bildet, som er fritt til å tegne på. */
 export function Drahandtak({ id, redaktor }: { id: string; redaktor: Redaktor }) {
   return (
     <Draknapp

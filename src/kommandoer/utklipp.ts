@@ -45,9 +45,10 @@ async function limInn(visning: EditorView) {
     return;
   }
   visning.focus();
-  visning.dom.dispatchEvent(
-    new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-  );
+  // Firefox lager hendelsen uten innholdet når det gis på vanlig måte.
+  const hendelse = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(hendelse, 'clipboardData', { value: data });
+  visning.dom.dispatchEvent(hendelse);
 }
 
 // Nettleseren eier snarveiene. De står i menyen, men skal ikke registreres.

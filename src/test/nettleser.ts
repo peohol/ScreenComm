@@ -247,7 +247,11 @@ export const limInnBilde = (
       const data = new DataTransfer();
       data.items.add(new File([await flate.convertToBlob()], 'image.png', { type: 'image/png' }));
       document.activeElement?.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+        Object.defineProperty(
+          new Event('paste', { bubbles: true, cancelable: true }),
+          'clipboardData',
+          { value: data },
+        ),
       );
     },
     [bredde, hoyde, farge, felt] as const,

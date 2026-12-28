@@ -32,7 +32,7 @@ function vedMarkoren({ selection }: EditorState): Avsnitt | null {
 }
 
 /** Avsnittene utvalget dekker. Et utvalg som slutter helt først i et avsnitt, tar det ikke med. */
-export function valgteAvsnitt({ doc, selection }: EditorState): Avsnitt[] {
+function valgteAvsnitt({ doc, selection }: EditorState): Avsnitt[] {
   const { from, to, empty } = selection;
   const avsnitt: Avsnitt[] = [];
   doc.nodesBetween(from, to, (node, pos) => {

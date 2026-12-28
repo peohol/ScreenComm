@@ -78,8 +78,9 @@
   background: var(--utvalg);
 }
 
-/* Et valgt bilde har sin egen ramme. Ellers farges også kommentarene under det. */
-.dokument.ProseMirror-hideselection:focus ::selection {
+/* Et valgt bilde har sin egen ramme. Ellers farges også kommentarene under det, for eksempel mens en
+   meny er åpen. Unntaket er tekst som merkes i et felt inne i bildet. */
+.dokument.ProseMirror-hideselection:not(:has(:focus)) ::selection {
   background: none;
 }
 

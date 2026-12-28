@@ -20,7 +20,14 @@ export function Eksportknapp(kilde: Delingskilde) {
   useEffect(() => pdf.forbered(), []);
   return (
     <>
-      <Knapp navn="Eksporter" ikon="eksporter" vedKlikk={() => settAapen(true)} />
+      <Knapp
+        navn="Eksporter"
+        ikon="eksporter"
+        className="bred eksporter"
+        vedKlikk={() => settAapen(true)}
+      >
+        <span>Eksporter</span>
+      </Knapp>
       {aapen && <Eksportvindu {...kilde} lukk={() => settAapen(false)} />}
     </>
   );

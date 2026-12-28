@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { visningstittel } from '../../dokument/tittel';
 import type { Lagringsstatus, Okt } from '../../lagring/okt';
 import { Ikon } from '../Ikon';
 import { type Handlinger, useOkt } from './bruk';
@@ -37,7 +38,7 @@ export function Dokumentlinje({ okt, handlinger }: { okt: Okt; handlinger: Handl
       <input
         className="tittel"
         aria-label="Tittel"
-        placeholder="Uten tittel"
+        placeholder={visningstittel(okt.aktivt())}
         maxLength={200}
         value={tittel}
         onChange={(hendelse) => okt.settTittel(hendelse.currentTarget.value)}

@@ -92,6 +92,12 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 
+**Tre nettlesermotorer.** Prøvene kjører i Chromium. Disse forskjellene har gitt feil i de andre, og må tas hensyn til:
+
+- Safari sender ikke `click` ved berøring når `pointerdown` er avverget. Avverg bare `mousedown` for å holde på utvalget.
+- Safari flytter markøren når innholdet i en valgt illustrasjon byttes ut. `Bilde` setter den tilbake.
+- Firefox lager en `ClipboardEvent` uten innhold når den lages i kode. Sett `clipboardData` etterpå.
+
 **Halvferdig lagres ikke.** Et drag er en ren funksjon fra punktene til en ny illustrasjon og meldes inn når det slippes. En ny tekstboks ligger i visningstilstanden til den har fått tekst. Dermed etterlater avbrutte forsøk ingenting i dokumentet eller historikken. Ferdig tekst går inn ved hvert tastetrykk.
 
 **Den store flaten er samme tegneflate.** `Tegneflate` tegner det `plass.ramme` sier. I dokumentet er det hele illustrasjonen, i stor flate et vindu mot kilden (`plassIUtsyn`). Zoom er derfor bare et annet vindu, og verktøy, håndtak og lupe vet ikke om det. Mens bildet beskjæres, er `ramme` hele originalen begge steder (`redigeringsplass`). Flaten ligger i nettleserens topplag, men er fortsatt inne i illustrasjonen i dokumentet. Tastatur, menyer, innliming og angring er dermed de samme, og flaten lukkes av seg selv når utvalget forlater bildet.
@@ -114,7 +120,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Samme tegning overalt.** Objekter omformes til enkle tegneelementer (bane, tekst, bilde). SVG på skjermen, PDF og PNG tegner de samme elementene.
 
-**Egen sideinndeling.** Ombrytingen måler tekst med de samme fontfilene som PDF-en bygger inn (fontkit), så resultatet er likt i alle nettlesere. Forhåndsvisning og PDF tegner nøyaktig det samme, og redigeringsflaten legger sideskiftene der ombrytingen sier. Stilarket i `dokumentcss.ts` lages derfor av de samme verdiene, og ligaturer er av overalt. Regelen for hvor en linje kan brytes, er målt i Chromium. Nettleserens utskrift brukes ikke, fordi den ikke gir kontroll over sidebrudd, metadata eller hva som blir med.
+**Egen sideinndeling.** Ombrytingen måler tekst med de samme fontfilene som PDF-en bygger inn (fontkit), så resultatet er likt i alle nettlesere. Forhåndsvisning og PDF tegner nøyaktig det samme, og redigeringsflaten legger sideskiftene der ombrytingen sier. Stilarket i `dokumentcss.ts` lages derfor av de samme verdiene, og ligaturer er av overalt. Regelen for hvor en linje kan brytes, er målt i Chromium. Andre nettlesere kan bryte enkelte linjer et annet sted, for eksempel Firefox etter en skråstrek. `rettArkskiller` i `Skriveflate.tsx` måler derfor skillene på skjermen og retter dem, så avviket blir på sitt eget ark. PDF-en påvirkes ikke. Nettleserens utskrift brukes ikke, fordi den ikke gir kontroll over sidebrudd, metadata eller hva som blir med.
 
 **Bildet kan krympe litt.** Det gjør at overskriften over og kommentarene under kan stå på samme ark, men aldri til under 60 % av størrelsen det ellers ville hatt.
 

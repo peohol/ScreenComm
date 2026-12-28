@@ -88,28 +88,54 @@ for (const [navn, dokument] of [
 ] as const) {
   test(`sideskiftene i ${navn} faller likt på skjermen og i ombrytingen`, async ({ page }) => {
     await visTestdokument(page, dokument);
-    const { ark, avvik } = await page.evaluate(async () => {
+    const { ark, avvik, rettet } = await page.evaluate(async () => {
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       const { redaktor } = window as unknown as { redaktor: Redaktor };
       const { ombryting } = redaktor.avledet;
       const arkflater = [...document.querySelectorAll('.ark')].map((e) =>
         e.getBoundingClientRect(),
       );
-      const skiller = [...document.querySelectorAll('.arkskille')].map((e) =>
-        e.getBoundingClientRect(),
-      );
+      const skillene = [...document.querySelectorAll<HTMLElement>('.arkskille')];
+      const skiller = skillene.map((e) => e.getBoundingClientRect());
       const toppmarg = (18 * 96) / 25.4;
       return {
         ark: ombryting.ark.length,
         // Bunnen av hvert skille skal være der toppmargen på neste ark slutter.
         avvik: skiller.map((s, i) => s.bottom - ((arkflater[i + 1]?.top ?? 0) + toppmarg)),
+        // I Chromium skal ombrytingen stemme av seg selv, uten at skillene rettes etterpå.
+        rettet: skillene.some((e) => e.style.getPropertyValue('--retting')),
       };
     });
+    expect(rettet).toBe(false);
     expect(ark).toBeGreaterThan(1);
     expect(avvik).toHaveLength(ark - 1);
     expect(avvik.filter((a) => Math.abs(a) >= 1)).toEqual([]);
   });
 }
+
+test('neste ark begynner riktig også når nettleseren bryter en linje et annet sted', async ({
+  page,
+}) => {
+  await visTestdokument(page, langt);
+  // En ekstra linje på det første og det tredje arket, slik Firefox kan gi etter en skråstrek.
+  const topper = () =>
+    page.evaluate(() => {
+      const flater = [...document.querySelectorAll('.ark')].map((e) => e.getBoundingClientRect());
+      return [...document.querySelectorAll('.arkskille')].map(
+        (e, i) => e.getBoundingClientRect().bottom - (flater[i + 1]?.top ?? 0),
+      );
+    });
+  const riktig = await topper();
+  expect(riktig.length).toBeGreaterThan(3);
+  await page.addStyleTag({
+    content: `.dokument > :nth-child(2) { padding-bottom: 22px }
+      .dokument > :nth-child(2 of .arkskille) + * { padding-bottom: 22px }`,
+  });
+  await expect(page.locator('.arkskille[style*="--retting:"]').first()).toBeAttached();
+  await expect
+    .poll(async () => (await topper()).every((t, i) => Math.abs(t - (riktig[i] ?? 0)) < 1))
+    .toBe(true);
+});
 
 test('en lang kommentar deles ved det samme tegnet på skjermen og i ombrytingen', async ({
   page,

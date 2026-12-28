@@ -3,7 +3,7 @@ import { nyIllustrasjon, nyttDokument, tomtAvsnitt } from '../dokument/lag';
 import type { Blokk, Dokument } from '../dokument/skjema';
 import { type Bildekilde, sha256 } from './bildekilde';
 
-export const MAAL = { bredde: 40, hoyde: 30 };
+const MAAL = { bredde: 40, hoyde: 30 };
 
 /** Bildeleseren finnes bare i nettleseren, så her er enhver fil et «bilde» på 40 × 30. */
 export async function proveBilde(fil: Blob | string): Promise<Bildekilde> {

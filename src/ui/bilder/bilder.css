@@ -62,18 +62,25 @@
   scale: calc(1 / var(--visningszoom, 1));
 }
 
-/* Uten plass i margen svever håndtaket over hjørnet av bildet, bare når bildet er valgt. */
+/* Uten plass i margen ligger håndtaket rett under bildet, på linje med «Bilde 1» og håndtaket for
+   størrelsen. Der dekker det hverken bildet eller kommentarene. Vises bare når bildet er valgt. */
 @media (max-width: 48rem) {
   .drahandtak {
-    inset-inline: auto 0;
-    translate: 0 -50%;
+    inset-block-start: auto;
+    inset-inline: auto var(--storrelse);
+    block-size: 1.75rem;
+    margin-block-start: 2px;
     background: var(--flate);
-    box-shadow: var(--skygge-meny);
+    box-shadow: inset 0 0 0 1px var(--strek);
     pointer-events: none;
 
     figure:has(.tegning[data-valgt]) > & {
       pointer-events: auto;
     }
+  }
+
+  .drahandtak .ikon {
+    rotate: 90deg;
   }
 }
 

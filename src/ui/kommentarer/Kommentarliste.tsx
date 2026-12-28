@@ -9,7 +9,7 @@ import { plasserKommentar } from '../../illustrasjon/kommentarer';
 import { Tegning } from '../../illustrasjon/Tegning';
 import { aktivIllustrasjon, tegningAv } from '../../illustrasjon/tilstand';
 import { kommentarhandlinger } from '../../kommandoer/tegning';
-import { arkskille } from '../../redigering/avledet';
+import { arkskille, skillehoyde } from '../../redigering/avledet';
 import type { Redaktor } from '../../redigering/redaktor';
 import type { Grense } from '../../redigering/slippsted';
 import { Draknapp } from '../Draknapp';
@@ -104,7 +104,7 @@ const fortsettelserI = (ark: readonly Ark[], blokk: number): Fortsettelse[] =>
   });
 
 function Arkskille({ hoyde }: { hoyde: number }) {
-  return <div className="arkskille" style={{ height: `${hoyde}pt` }} />;
+  return <div className="arkskille" style={{ height: skillehoyde(hoyde) }} />;
 }
 
 /** Nummeret er håndtaket kommentaren flyttes med. */

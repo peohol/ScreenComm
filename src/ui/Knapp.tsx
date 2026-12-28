@@ -47,7 +47,6 @@ export function Knapp({
       data-tips={navn}
       data-snarvei={snarvei}
       // Beholder markøren og utvalget i dokumentet.
-      onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => !av && vedKlikk(e)}
     >
