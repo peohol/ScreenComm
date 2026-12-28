@@ -45,8 +45,8 @@ function Arbeid({ maaler, bilder, fester, redaktor }: Arbeidsflate) {
       import('../deling/pdf'),
     ]);
     const dokument = { ...nyttDokument(), ...redaktor.avledet.innhold };
-    const grunnlag = await klargjorForDeling(dokument, bilder.hentOriginal, maaler);
-    const pdf = await lagPdf(grunnlag, maaler.fonter);
+    const grunnlag = klargjorForDeling(dokument, bilder.hentOriginal, maaler);
+    const pdf = await lagPdf(grunnlag, maaler);
     const lenke = document.createElement('a');
     lenke.href = URL.createObjectURL(new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }));
     lenke.download = `${dokument.tittel || 'Uten tittel'}.pdf`;

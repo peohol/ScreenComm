@@ -30,12 +30,12 @@ export async function testbilde(): Promise<Blob> {
   return flate.convertToBlob();
 }
 
-export async function pdfAv(dokument: Dokument): Promise<Uint8Array> {
-  const fonter = await lastFonter();
-  const bilde = await testbilde();
+export async function pdfAv(dokument: Dokument, bilde?: Blob): Promise<Uint8Array> {
+  const maaler = new Tekstmaaler(await lastFonter());
+  const original = bilde ?? (await testbilde());
   return lagPdf(
-    await klargjorForDeling(dokument, async () => bilde, new Tekstmaaler(fonter)),
-    fonter,
+    klargjorForDeling(dokument, async () => original, maaler),
+    maaler,
   );
 }
 

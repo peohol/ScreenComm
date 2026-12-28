@@ -20,7 +20,7 @@ const skrift: Skrift = {
 // JetBrains Mono: alle tegn er 600 av 1000 enheter brede, altså 6 punkt i størrelse 10.
 const TEGN = 6;
 const linjer = (tekst: string, antallTegn: number) =>
-  brytLinjer([{ tekst, skrift }], antallTegn * TEGN, testmaaler).map((l) =>
+  brytLinjer([{ tekst, skrift }], antallTegn * TEGN, testmaaler, skrift.storrelse).map((l) =>
     l.biter.map((b) => b.tekst).join(''),
   );
 
@@ -48,7 +48,7 @@ describe('linjebryting', () => {
       }),
     );
     const samlet = stykker.map((s) => s.tekst).join('');
-    const ut = brytLinjer(stykker, 11 * TEGN, testmaaler);
+    const ut = brytLinjer(stykker, 11 * TEGN, testmaaler, skrift.storrelse);
     expect(ut.map((l) => samlet.slice(l.start, l.slutt)).join('')).toBe(samlet);
     expect(
       ut.every(
