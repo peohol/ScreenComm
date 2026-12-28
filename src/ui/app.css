@@ -204,6 +204,26 @@ body {
   }
 }
 
+/* Målet for det brukeren lager, og derfor den eneste fylte knappen i linjen. */
+@media (min-width: 40.01rem) {
+  .knapp.eksporter {
+    --ikon-pek: var(--pek-lys);
+    background: var(--blekk);
+    color: var(--ark);
+
+    &:is(:hover, :active) {
+      background: color-mix(in srgb, var(--blekk) 88%, var(--ark));
+    }
+  }
+}
+
+/* Verktøyene trenger plassen mer enn teksten gjør. */
+@media (max-width: 89.99rem) {
+  .knapp.eksporter > span:not(.ikon) {
+    display: none;
+  }
+}
+
 .prosent {
   min-inline-size: 2.75rem;
   text-align: end;

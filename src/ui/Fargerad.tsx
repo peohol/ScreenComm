@@ -39,7 +39,6 @@ export function Fargerad({
             {...(iMeny
               ? { role: 'menuitemradio', 'aria-checked': paa, tabIndex: -1 }
               : { 'aria-pressed': paa })}
-            onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => velg(verdi)}
           />

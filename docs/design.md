@@ -20,7 +20,7 @@ ScreenComm er et tegnebord: et hvitt ark på et dempet underlag, en penn og en t
 - **Tusj** (gul) er utheving, og viser hva som er valgt.
 - **Bilde** (sjøblå) er selve bildet: beskjæring, skalering og utsnitt.
 
-Bruk ikke pek som pynt i grensesnittet. Hovedknappen er blekk.
+Bruk ikke pek som pynt i grensesnittet. «Eksporter» er den eneste fylte knappen i verktøylinjen, i blekk, fordi den er målet for arbeidet.
 
 ## Typografi
 
@@ -71,6 +71,7 @@ Feil vises der de oppstår, med hva som skjedde og hva brukeren kan gjøre.
 - På smal skjerm ligger verktøyene nederst, innenfor rekkevidde av tommelen og rett over skjermtastaturet.
 - Arket har skarpe hjørner. Bare ting man trykker på, og flater som svever, er avrundet.
 - Stor bilderedigering får `data-flate="bilde"`, som gir mørkt underlag. Verktøylinjer oppå den får `data-flate="lys"`.
+- Håndtaket som flytter et bilde, ligger i margen. På smal skjerm ligger det rett under bildet. Ingenting i grensesnittet skal dekke det brukeren vil peke på.
 - Trykkflater vokser automatisk til 44 px ved berøring.
 
 ## Bevegelse
@@ -89,13 +90,3 @@ Et skjermbilde, en kommentar som stikker utenfor, og en spiss som treffer ett be
 - `logo.svg` på lys bunn, `logo-negativ.svg` på mørk.
 - Hold klart rom som er minst like bredt som den gule prikken. Minste størrelse er 20 px for symbolet og 20 px høyde for logoen. Favicon har en egen, forenklet tegning for 16 px.
 - Ikke endre farger, vri, legg på skygge eller skriv navnet på nytt i en annen skrift.
-
-Linjer til `<head>` i `index.html`:
-
-```html
-<link rel="icon" href="/favicon.ico" sizes="32x32" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<link rel="manifest" href="/manifest.webmanifest" />
-<meta name="theme-color" content="#f7f9f8" />
-```

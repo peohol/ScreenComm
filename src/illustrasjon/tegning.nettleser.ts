@@ -236,8 +236,7 @@ test('alt kan gjøres fra tastaturet', async ({ page }) => {
       { type: 'sladd', id: 'sladd', rekt: { x: 100, y: 100, bredde: 300, hoyde: 80 } },
     ],
   });
-  // Først håndtaket som flytter hele bildet, så markeringene.
-  await page.keyboard.press('Tab');
+  // Først markeringene, så håndtaket som flytter hele bildet.
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Pil', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowRight');

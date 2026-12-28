@@ -30,7 +30,9 @@ export const send = (
       const felles = { bubbles: true, cancelable: true };
       (document.activeElement ?? document.body).dispatchEvent(
         hendelse === 'paste'
-          ? new ClipboardEvent('paste', { clipboardData: data, ...felles })
+          ? Object.defineProperty(new Event('paste', { ...felles }), 'clipboardData', {
+              value: data,
+            })
           : new DragEvent(hendelse, {
               dataTransfer: data,
               clientX: punkt.x,

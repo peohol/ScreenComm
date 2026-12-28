@@ -63,7 +63,11 @@ test('det som skrives eller limes inn rett etter bildet, havner under det', asyn
     const data = new DataTransfer();
     data.setData('text/plain', 'Fra utklippstavlen');
     document.activeElement?.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      Object.defineProperty(
+        new Event('paste', { bubbles: true, cancelable: true }),
+        'clipboardData',
+        { value: data },
+      ),
     );
   });
 

@@ -31,7 +31,7 @@ export const NY_PEKER = 'ny-peker';
 const HVIT = '#FFFFFF';
 
 /** Høyden følger alltid teksten. */
-export const medHoyde = (boks: Tekstboks, { maaler }: Omgivelser): Tekstboks => {
+const medHoyde = (boks: Tekstboks, { maaler }: Omgivelser): Tekstboks => {
   const { hoyde } = tekstboksoppsett(boks, maaler);
   return hoyde === boks.rekt.hoyde ? boks : { ...boks, rekt: { ...boks.rekt, hoyde } };
 };

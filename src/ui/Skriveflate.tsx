@@ -84,6 +84,16 @@ export function Skriveflate({
   useLayoutEffect(() => visning.meldFaktisk(zoom, modus), [zoom, modus]);
   useBevartSted(redaktor, bord, `${zoom} ${modus}`);
 
+  useLayoutEffect(() => {
+    const e = sted.current;
+    if (!e || modus !== 'ark') return;
+    const rett = () => rettArkskiller(e, ombryting, zoom);
+    rett();
+    const vakt = new ResizeObserver(rett);
+    vakt.observe(e);
+    return () => vakt.disconnect();
+  }, [ombryting, modus, zoom]);
+
   // Skaleringen endrer ikke målene i siden, så plassen arkene tar, må settes i tillegg.
   useLayoutEffect(() => {
     const e = blad.current;
@@ -164,6 +174,29 @@ export function Skriveflate({
       })}
     </main>
   );
+}
+
+/**
+ * Ombrytingen bryter linjene slik Chromium gjør. Andre nettlesere kan bryte enkelte linjer et annet
+ * sted, for eksempel etter en skråstrek i Firefox. Da rettes hvert skille, så teksten fortsatt
+ * begynner øverst på neste ark i stedet for å gli lenger og lenger unna.
+ */
+function rettArkskiller(sted: HTMLElement, { ark }: Ombryting, zoom: number) {
+  const skiller = [...sted.querySelectorAll<HTMLElement>('.arkskille')];
+  if (skiller.length !== ark.length - 1) return;
+  // Dokumentet begynner under toppmargen på det første arket.
+  const topp = sted.getBoundingClientRect().top;
+  let y = 0;
+  const avvik = skiller.map((skille, i) => {
+    y += (ark[i]?.hoyde ?? 0) + ARKLUFT;
+    return (skille.getBoundingClientRect().bottom - topp) / zoom - y * PIKSLER_PER_PUNKT;
+  });
+  if (avvik.every((a) => Math.abs(a) < 1)) return;
+  for (const [i, skille] of skiller.entries()) {
+    const for_ = Number.parseFloat(skille.style.getPropertyValue('--retting')) || 0;
+    const retting = for_ - ((avvik[i] ?? 0) - (avvik[i - 1] ?? 0));
+    skille.style.setProperty('--retting', `${retting}px`);
+  }
 }
 
 /** Holder stedet brukeren arbeider med, i ro på skjermen når zoom eller visning endres. */

@@ -131,7 +131,13 @@ export class Redaktor {
       { mount: sted },
       {
         state: this.#tilstand,
-        attributes: { class: 'dokument', 'aria-label': 'Dokument', spellcheck: 'true' },
+        attributes: {
+          class: 'dokument',
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': 'Dokument',
+          spellcheck: 'true',
+        },
         nodeViews: this.valg.illustrasjonsvisning
           ? { illustrasjon: this.valg.illustrasjonsvisning }
           : {},

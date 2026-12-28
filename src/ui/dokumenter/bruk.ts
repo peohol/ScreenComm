@@ -15,7 +15,7 @@ export const OM_ARBEIDSFILEN =
 export const useOkt = (okt: Okt) => useSyncExternalStore(okt.lytt, okt.tilstand);
 
 /** Feil appen selv har skrevet for brukeren. Andre er tekniske og hører ikke hjemme på skjermen. */
-export function brukermelding(feil: unknown, ukjent = 'Noe gikk galt. Prøv igjen.'): string {
+function brukermelding(feil: unknown, ukjent = 'Noe gikk galt. Prøv igjen.'): string {
   if (feil instanceof Innsettingsfeil) return innsettingsmelding(feil);
   const kjente = [Lagringsfeil, Arbeidsfilfeil, Bildefeil, Dokumentfeil, AnnenFane];
   return kjente.some((type) => feil instanceof type) ? (feil as Error).message : ukjent;

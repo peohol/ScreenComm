@@ -1,5 +1,5 @@
 /** Samme avgjørelse som prosemirror-keymap tar for `Mod`. */
-export const erMac = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? '');
+const erMac = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? '');
 
 const NAVN: Record<string, string> = {
   Enter: 'Enter',

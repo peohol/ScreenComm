@@ -211,6 +211,9 @@ test.describe('smal skjerm', () => {
     if (!flate) throw new Error('Mangler bilde');
     expect(flate.x).toBeGreaterThanOrEqual(0);
     expect(flate.x + flate.width).toBeLessThanOrEqual(412);
+    // Håndtaket for flytting dekker ikke noe av bildet.
+    const handtak = await page.getByRole('button', { name: 'Flytt bilde 1' }).boundingBox();
+    expect(handtak?.y).toBeGreaterThanOrEqual(flate.y + flate.height);
 
     const cdp = await page.context().newCDPSession(page);
     const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>

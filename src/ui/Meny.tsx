@@ -102,7 +102,6 @@ export function Meny({
         ref={innhold}
         className="menygrupper"
         // Beholder markøren og utvalget i dokumentet, og tastaturet oppe på mobil.
-        onPointerDown={(e) => e.preventDefault()}
         onMouseDown={(e) => e.preventDefault()}
         onKeyDown={vedTast}
         onClick={({ target }) => {
