@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page, test } from '@playwright/test';
+import { devices, expect, type Page, test } from '@playwright/test';
 import { lesPdf, limInnBilde } from '../src/test/nettleser';
 
 /** Drar fra målet til der boksen skal stå, i andeler av bildet som er valgt. */
@@ -129,5 +129,74 @@ test.describe('arbeid går ikke tapt', () => {
     await expect(page.locator('.dokument')).toBeFocused();
     await page.keyboard.press('ControlOrMeta+z');
     await expect(bilder(page)).toHaveCount(1);
+  });
+});
+
+test('høyreklikk og menytasten gir valgene for markeringen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await limInnBilde(page, 1600, 900);
+  await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+  await pek(page, [0.2, 0.3], [0.5, 0.5]);
+  await page.keyboard.type('Tekst en');
+  await page.keyboard.press('Escape');
+  const valg = (navn: string) => page.getByRole('menuitem', { name: navn, exact: true });
+
+  // Menytasten gjelder boksen som er valgt, ikke bildet under.
+  await page.keyboard.press('ContextMenu');
+  await expect(valg('Slett bilde')).toHaveCount(0);
+  await valg('Dupliser').press('Enter');
+  await expect(page.locator('.objekt')).toHaveCount(2);
+
+  const boks = await page.locator('.objekt').first().boundingBox();
+  if (!boks) throw new Error('Mangler boks');
+  await page.mouse.click(boks.x + 4, boks.y + 4, { button: 'right' });
+  await valg('Slett').click();
+  await expect(page.locator('.objekt')).toHaveCount(1);
+
+  // Utenfor markeringene gjelder menyen hele bildet.
+  const bilde = await page.locator('.bildeflate').boundingBox();
+  if (!bilde) throw new Error('Mangler bilde');
+  await page.mouse.click(bilde.x + 5, bilde.y + 5, { button: 'right' });
+  await expect(valg('Slett bilde')).toBeVisible();
+});
+
+test.describe('smal skjerm', () => {
+  const { defaultBrowserType: _, ...telefon } = devices['Pixel 7'];
+  test.use(telefon);
+
+  test('pek med fingeren, skriv, og bytt farge fra linjen nederst', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.dokument')).toBeFocused();
+    await limInnBilde(page, 390, 700);
+    await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+    const flate = await page.locator('.bildeflate').boundingBox();
+    if (!flate) throw new Error('Mangler bilde');
+    expect(flate.x).toBeGreaterThanOrEqual(0);
+    expect(flate.x + flate.width).toBeLessThanOrEqual(412);
+
+    const cdp = await page.context().newCDPSession(page);
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          x === undefined || y === undefined
+            ? []
+            : [{ x: flate.x + x * flate.width, y: flate.y + y * flate.height }],
+      });
+    await finger('touchStart', 0.2, 0.2);
+    await finger('touchMove', 0.3, 0.25);
+    await finger('touchMove', 0.5, 0.35);
+    await finger('touchEnd');
+    await expect(page.locator('.tekstfelt')).toBeFocused();
+    await page.keyboard.type('Mer luft');
+
+    await page.getByRole('button', { name: 'Farge på ramme og peker' }).tap();
+    await page.getByRole('menuitemradio', { name: 'Blå' }).tap();
+    await expect(page.locator('.tegning')).toContainText('Mer luft');
+    await expect(page.locator('.objekt')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      412,
+    );
   });
 });
