@@ -2,6 +2,7 @@ import { redo, undo } from 'prosemirror-history';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import type { Illustrasjon, Objekt } from '../dokument/skjema';
+import { slettValgt } from '../redigering/flytting';
 import { Redaktor } from '../redigering/redaktor';
 import { testmaaler } from '../test/fonter';
 import { TESTBILDE, testdokument } from '../test/testdokument';
@@ -198,6 +199,20 @@ describe('nye tekstbokser', () => {
     expect(ider()).toEqual(['pil', 'boks', 'sladd']);
     gjor(redo);
     expect(objekt('ny', 'tekstboks').tekst).toBe('Flytt');
+  });
+
+  it('er fortsatt valgt etter Esc, og slettingen av bildet er et eget angretrinn', () => {
+    const { redaktor, gjor, ider, tegning } = lag();
+    gjor(velgObjekt('ill-1', null));
+    gjor(settInn('ill-1', nyBoks(redaktor), true), skrivTekst('Tekst en'), avbryt);
+    expect(tegning()).toMatchObject({ valgt: 'ny', skriver: false, nytt: null });
+
+    gjor(slettValgt);
+    expect(redaktor.avledet.innhold.blokker.some((b) => 'id' in b && b.id === 'ill-1')).toBe(false);
+    gjor(undo);
+    expect(ider()).toEqual(['pil', 'boks', 'sladd', 'ny']);
+    gjor(redo, undo, undo);
+    expect(ider()).toEqual(['pil', 'boks', 'sladd']);
   });
 
   it('etterlater ingenting når de forlates tomme', () => {

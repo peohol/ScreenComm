@@ -5,6 +5,7 @@ import {
   PluginKey,
   type Transaction,
 } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import type { Illustrasjon, Objekt } from '../dokument/skjema';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { avledetAv } from '../redigering/avledet';
@@ -75,6 +76,10 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
         return naa && finnes ? neste : { ...neste, ...INGEN_VALGT };
       },
     },
+    props: {
+      // Med en markering valgt er det ikke hele bildet brukeren vil kopiere eller klippe ut.
+      handleDOMEvents: { copy: stoppMedMarkering, cut: stoppMedMarkering },
+    },
     view: () => ({
       update: (view, forrige) => {
         const valg = nokkel.getState(view.state)?.valg;
@@ -82,6 +87,12 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
       },
     }),
   });
+
+function stoppMedMarkering({ state }: EditorView, hendelse: Event): boolean {
+  if (!valgtObjekt(state)) return false;
+  hendelse.preventDefault();
+  return true;
+}
 
 export function tegningAv(state: EditorState): Tegnetilstand {
   const tilstand = nokkel.getState(state);

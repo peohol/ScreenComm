@@ -6,8 +6,9 @@ import {
   type Command,
   EditorState,
   NodeSelection,
-  type Plugin,
+  Plugin,
   Selection,
+  type Transaction,
 } from 'prosemirror-state';
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view';
 import { nyId, nyIllustrasjon } from '../dokument/lag';
@@ -18,7 +19,13 @@ import { angrevern } from './angrevern';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
 import { flyttIllustrasjon, unikeIder } from './flytting';
-import { type Angretrinn, angretrinn, finnIllustrasjon, illustrasjonsendring } from './historikk';
+import {
+  type Angretrinn,
+  angretrinn,
+  endrerBilderekken,
+  finnIllustrasjon,
+  illustrasjonsendring,
+} from './historikk';
 import {
   bildeinnsetting,
   fortsettUnder,
@@ -79,6 +86,8 @@ export class Redaktor {
     });
     this.#utvidelser = [
       ...(valg.utvidelser ?? []),
+      // Etter tilleggene, som kan ha noe eget valgt som kopieringen gjelder.
+      new Plugin({ props: { handleDOMEvents: { copy: this.#kopierer, cut: this.#kopierer } } }),
       keymap(valg.snarveier ?? {}),
       keymap({ Enter: fortsettUnder }),
       keymap({
@@ -120,10 +129,9 @@ export class Redaktor {
         nodeViews: this.valg.illustrasjonsvisning
           ? { illustrasjon: this.valg.illustrasjonsvisning }
           : {},
-        dispatchTransaction: (tr) => this.#sett(this.#tilstand.apply(tr)),
+        dispatchTransaction: (tr) => this.#bruk(tr),
         clipboardSerializer: this.#utklipp.serializer,
         clipboardParser: this.#utklipp.parser,
-        handleDOMEvents: { copy: this.#kopierer, cut: this.#kopierer },
         handlePaste: (_, hendelse, utsnitt) => this.#limInn(hendelse, utsnitt),
         handleScrollToSelection: rullTilIllustrasjon,
       },
@@ -159,6 +167,13 @@ export class Redaktor {
     for (const lytter of this.#lyttere) lytter();
   }
 
+  /** Bilder som settes inn, flyttes eller fjernes, blir aldri del av et annet angretrinn. */
+  #bruk(tr: Transaction) {
+    const egetTrinn = endrerBilderekken(tr);
+    this.#sett(this.#tilstand.apply(egetTrinn ? closeHistory(tr) : tr));
+    if (egetTrinn) this.avsluttTrinn();
+  }
+
   /** Åpner et annet dokument, med tom angrehistorikk. Uten `markor` står markøren til slutt. */
   vis(innhold: Innhold, markor?: number) {
     this.#dokumentnummer++;
@@ -172,11 +187,7 @@ export class Redaktor {
   };
 
   utfor(kommando: Command): boolean {
-    return kommando(
-      this.#tilstand,
-      (tr) => this.#sett(this.#tilstand.apply(tr)),
-      this.#visning ?? undefined,
-    );
+    return kommando(this.#tilstand, (tr) => this.#bruk(tr), this.#visning ?? undefined);
   }
 
   kan(kommando: Command): boolean {
@@ -185,7 +196,7 @@ export class Redaktor {
 
   /** Hindrer at det neste brukeren gjør, slås sammen med det som nettopp ble gjort. */
   avsluttTrinn() {
-    this.#sett(this.#tilstand.apply(closeHistory(this.#tilstand.tr)));
+    this.#bruk(closeHistory(this.#tilstand.tr));
   }
 
   /** Eneste måte å endre bilde, markeringer og kommentarer på. */
@@ -196,7 +207,7 @@ export class Redaktor {
   ) {
     const tr = illustrasjonsendring(this.#tilstand, id, endre, trinn);
     if (!tr) return;
-    this.#sett(this.#tilstand.apply(tr));
+    this.#bruk(tr);
     if (trinn === 'nytt') this.avsluttTrinn();
   }
 
@@ -204,7 +215,7 @@ export class Redaktor {
     const funnet = finnIllustrasjon(this.#tilstand, id);
     if (!funnet) return;
     const { tr } = this.#tilstand;
-    this.#sett(this.#tilstand.apply(tr.setSelection(NodeSelection.create(tr.doc, funnet.pos))));
+    this.#bruk(tr.setSelection(NodeSelection.create(tr.doc, funnet.pos)));
     this.#visning?.focus();
   }
 
@@ -212,7 +223,7 @@ export class Redaktor {
   flyttIllustrasjon(id: string, til: number) {
     const tr = flyttIllustrasjon(this.#tilstand, id, til);
     if (!tr) return;
-    this.#sett(this.#tilstand.apply(tr));
+    this.#bruk(tr);
     this.avsluttTrinn();
     this.#visning?.focus();
   }
@@ -226,7 +237,7 @@ export class Redaktor {
           const { id, storrelse } = await this.valg.leggTilBilde(fil);
           if (!gjelder()) return;
           const node = skjema.node('illustrasjon', { data: nyIllustrasjon(id, storrelse) });
-          this.#sett(this.#tilstand.apply(fyllPlass(this.#tilstand, plass, node)));
+          this.#bruk(fyllPlass(this.#tilstand, plass, node));
           this.avsluttTrinn();
         } catch (feil) {
           avviste.push({ filnavn: utenFilnavn(fil) ? null : (fil as File).name, grunn: feil });
@@ -241,11 +252,11 @@ export class Redaktor {
     const dokumentnummer = this.#dokumentnummer;
     const gjelder = () => this.#dokumentnummer === dokumentnummer;
     const plass = nyId();
-    this.#sett(this.#tilstand.apply(holdPlass(this.#tilstand, plass, pos)));
+    this.#bruk(holdPlass(this.#tilstand, plass, pos));
     try {
       await arbeid(plass, gjelder);
     } finally {
-      if (gjelder()) this.#sett(this.#tilstand.apply(slippPlass(this.#tilstand, plass)));
+      if (gjelder()) this.#bruk(slippPlass(this.#tilstand, plass));
     }
   }
 
@@ -276,7 +287,7 @@ export class Redaktor {
       const tr = bareBildet
         ? fyllPlass(this.#tilstand, plass, bareBildet)
         : fyllPlassMedUtsnitt(this.#tilstand, plass, utsnitt);
-      this.#sett(this.#tilstand.apply(tr));
+      this.#bruk(tr);
       this.avsluttTrinn();
     };
     // I samme dokument finnes bildene allerede, og kopien settes inn uten å vente.

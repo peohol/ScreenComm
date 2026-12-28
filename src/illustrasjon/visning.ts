@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
+import { flyttFokus } from './fokus';
 
 export interface Feste {
   id: string;
@@ -29,7 +30,7 @@ export class Festelager {
     });
   }
 
-  readonly lagVisning: NodeViewConstructor = (forste) => {
+  readonly lagVisning: NodeViewConstructor = (forste, visning) => {
     const sted = document.createElement('figure');
     sted.contentEditable = 'false';
     const { id } = illustrasjonI(forste);
@@ -43,7 +44,11 @@ export class Festelager {
       // Skrivefelt og håndtak i illustrasjonen styrer sine egne hendelser.
       stopEvent: (e) => e.target instanceof Element && !!e.target.closest('[data-egne-hendelser]'),
       ignoreMutation: () => true,
-      destroy: () => this.#sett(this.#fester.filter((f) => f.sted !== sted)),
+      destroy: () => {
+        // React rydder først etter at bildet er tatt ut av siden, og ser ikke hva som hadde fokus.
+        flyttFokus(sted, () => visning.isDestroyed || visning.focus());
+        this.#sett(this.#fester.filter((f) => f.sted !== sted));
+      },
     };
   };
 }

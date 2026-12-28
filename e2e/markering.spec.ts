@@ -67,3 +67,65 @@ test('markeringer og valgene for verktøyene finnes igjen etter at siden er last
     page.locator('.verktoy').getByRole('button', { name: 'Rektangel', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
+
+test.describe('arbeid går ikke tapt', () => {
+  const bilder = (page: Page) => page.locator('.tegning');
+  const markeringer = (page: Page) => page.locator('.objekt');
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.dokument')).toBeFocused();
+    await limInnBilde(page, 1600, 900);
+    await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+    await pek(page, [0.2, 0.3], [0.5, 0.5]);
+    await page.keyboard.type('Tekst en');
+    await page.keyboard.press('Escape');
+  });
+
+  test('klipp ut, kopier og slett gjelder markeringen når den er valgt', async ({ page }) => {
+    for (const tast of ['x', 'c']) {
+      await page.keyboard.press(`ControlOrMeta+${tast}`);
+      await expect(markeringer(page)).toHaveCount(1);
+    }
+    for (const tast of ['Backspace', 'ControlOrMeta+Backspace', 'Shift+Delete']) {
+      await page.keyboard.press(tast);
+      await expect(markeringer(page)).toHaveCount(0);
+      await expect(bilder(page)).toHaveCount(1);
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(markeringer(page)).toHaveCount(1);
+      await markeringer(page).focus();
+    }
+  });
+
+  test('et bilde som slettes rett etter skriving, kommer tilbake med boksen', async ({ page }) => {
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Backspace');
+    await expect(bilder(page)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(bilder(page)).toHaveCount(1);
+    await expect(page.locator('.tegning')).toContainText('Tekst en');
+  });
+
+  test('tastaturet virker videre når bildet forsvinner mens en markering har fokus', async ({
+    page,
+  }) => {
+    await markeringer(page).focus();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+x');
+    await expect(bilder(page)).toHaveCount(0);
+    await expect(page.locator('.dokument')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(bilder(page)).toHaveCount(1);
+    await expect(markeringer(page)).toHaveCount(1);
+  });
+
+  test('tastaturet virker videre når bildet slettes fra menyen på håndtaket', async ({ page }) => {
+    await page.getByRole('button', { name: 'Flytt bilde 1' }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Slett bilde' }).press('Enter');
+    await expect(bilder(page)).toHaveCount(0);
+    await expect(page.locator('.dokument')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(bilder(page)).toHaveCount(1);
+  });
+});

@@ -78,7 +78,8 @@ export const objektkommandoer = {
     id: 'slett-objekt',
     navn: 'Slett',
     ikon: 'slett',
-    snarveier: ['Delete', 'Backspace'],
+    // Med tilleggstaster ville tasten ellers gått videre og slettet hele bildet.
+    snarveier: ['', 'Shift-', 'Mod-', 'Alt-'].flatMap((m) => [`${m}Delete`, `${m}Backspace`]),
     fare: true,
     utfor: slett,
   },

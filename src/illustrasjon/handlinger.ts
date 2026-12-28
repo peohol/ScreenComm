@@ -192,11 +192,11 @@ export const velgObjekt =
     return true;
   };
 
-/** Ett steg tilbake: fra skriving til bildet, fra objektet til ingen valgt, fra verktøyet til velg. */
+/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg. */
 export const avbryt: Command = (state, dispatch) => {
   if (!aktivIllustrasjon(state)) return false;
   const { valgt, skriver, verktoy } = tegningAv(state);
-  if (skriver) return avsluttSkriving(state, dispatch);
+  if (skriver) return velgFerdigBoks(state, dispatch);
   if (valgt) dispatch?.(settTegning(state.tr, INGEN_VALGT));
   else if (verktoy !== VELG) dispatch?.(settTegning(state.tr, { verktoy: VELG }));
   else return false;
@@ -218,17 +218,21 @@ export const skrivTekst = (tekst: string) =>
   );
 
 /** En boks som blir stående uten tekst, fjernes. */
-export const avsluttSkriving = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
-  if (!tegning.skriver) return null;
-  return {
-    ...(erTom(objekt) &&
-      !tegning.nytt && {
-        ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
-        trinn: { samle: `tekst:${objekt.id}` },
-      }),
-    tegning: INGEN_VALGT,
-  };
-});
+const avslutt = (tegning: (boks: Objekt) => Tegneendring) =>
+  paaValgt(({ illustrasjon: ill, objekt, tegning: { skriver, nytt } }) => {
+    if (!skriver) return null;
+    return {
+      ...(erTom(objekt) &&
+        !nytt && {
+          ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
+          trinn: { samle: `tekst:${objekt.id}` },
+        }),
+      tegning: tegning(objekt),
+    };
+  });
+export const avsluttSkriving = avslutt(() => INGEN_VALGT);
+/** Boksen er fortsatt valgt, så Slett rett etterpå gjelder den og ikke hele bildet. */
+const velgFerdigBoks = avslutt(({ id }) => ({ ...INGEN_VALGT, valgt: id }));
 
 /** Setter et nytt objekt inn, øverst. En tekstboks er klar til å skrives i med en gang. */
 export const settInn = (illustrasjonId: string, objekt: Objekt, autobredde = false): Command => {

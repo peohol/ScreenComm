@@ -231,8 +231,7 @@ test('spissen står fast når boksen flyttes, og skjules bare når målet er i b
   ];
   // Boksen, streken og pilspissen.
   await expect(page.locator('.tegning path')).toHaveCount(3);
-  // Første trykk velger, og draget flytter.
-  await page.keyboard.press('Escape');
+  // Boksen er fortsatt valgt, så draget flytter den.
   await dra(page, [midt, [1000, 500]]);
   const over = await siste(page);
   expect(over).toMatchObject({ pekere: for_.pekere });
@@ -295,6 +294,8 @@ test('skrivefeltet bryter linjene som den ferdige teksten', async ({ page }) => 
       });
       expect(Math.abs(innhold), `${tekst} på ${bredde}`).toBeLessThan(linje / 2);
     }
+    // Først ut av teksten, så bort fra boksen.
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
   }
 });
