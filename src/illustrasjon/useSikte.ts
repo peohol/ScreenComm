@@ -1,5 +1,6 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { harEgneHendelser } from './fokus';
 import type { Sikte } from './Lupe';
 
 /** Det siste som er kjent om musen, pennen eller fingeren over flaten. */
@@ -49,8 +50,10 @@ export function useSikte(
         // Ellers går fokus til menyen i nettleseren på Windows.
         if (peker.current && !e.ctrlKey) e.preventDefault();
         settAlt(e.type === 'keydown' && !e.ctrlKey);
-      } else if (e.type === 'keydown' && /^(Arrow|Tab)/.test(e.key)) {
+      } else if (e.type === 'keydown' && (/^(Arrow|Tab)/.test(e.key) || skriver(e))) {
+        // Lupen er borte til pekeren flyttes igjen.
         peker.current = null;
+        planlegg();
       }
     };
     window.addEventListener('keydown', vedTast, valg);
@@ -70,6 +73,12 @@ export function useSikte(
     planlegg,
     /** Pekeren er her nå. */
     folg: ({ clientX: x, clientY: y, pointerType, altKey, target }: PointerEvent) => {
+      alt.current = altKey;
+      // Et skrivefelt eller en knapp oppå bildet. Der siktes det ikke.
+      if (harEgneHendelser(target)) {
+        peker.current = null;
+        return;
+      }
       const haandtak = target instanceof Element ? target.closest('[data-haandtak]') : null;
       peker.current = {
         x,
@@ -77,13 +86,15 @@ export function useSikte(
         finger: pointerType === 'touch',
         haandtak: haandtak?.getAttribute('data-haandtak') ?? null,
       };
-      alt.current = altKey;
     },
     slipp: () => {
       peker.current = null;
     },
   };
 }
+
+const skriver = ({ key, ctrlKey, metaKey, target }: KeyboardEvent) =>
+  harEgneHendelser(target) && !ctrlKey && !metaKey && !/^(Shift|Control|Meta)$/.test(key);
 
 const likt = (a: Sikte | null, b: Sikte | null) =>
   a === b ||

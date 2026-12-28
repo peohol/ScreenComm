@@ -13,6 +13,7 @@ import type { Punkt, Rekt, Storrelse } from '../dokument/skjema';
 import type { Illustrasjonsplass } from '../geometri/plass';
 import { plassIUtsyn } from '../geometri/utsyn';
 import type { Redaktor } from '../redigering/redaktor';
+import { harEgneHendelser } from './fokus';
 import { lukkStor } from './handlinger';
 import { SYNSFELT } from './Lupe';
 import { reglerFor } from './objekter/register';
@@ -161,7 +162,7 @@ export function Storflate({
     if (e.key !== ' ' || !(e.target instanceof Element)) return;
     if (e.type === 'keyup') return settMellomrom(false);
     if (!redaktor.visning?.dom.contains(e.target)) return;
-    if (e.target.closest('[data-egne-hendelser]')) return;
+    if (harEgneHendelser(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     settMellomrom(true);
@@ -183,7 +184,7 @@ export function Storflate({
       nede.current.clear();
       grip(false);
     }
-    if (erEgen(e.target)) return;
+    if (harEgneHendelser(e.target)) return;
     nede.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // To fingre flytter og zoomer uansett verktøy. Tegneflaten avbryter det den første begynte på.
     if (e.pointerType === 'touch' && nede.current.size === 2) grip(true);
@@ -237,13 +238,13 @@ export function Storflate({
         onPointerDownCapture={vedNedForst}
         // Ingenting i tegningen tok trykket, så det flytter utsynet.
         onPointerDown={(e) =>
-          e.button === 0 && !e.defaultPrevented && !erEgen(e.target) && taTak(e)
+          e.button === 0 && !e.defaultPrevented && !harEgneHendelser(e.target) && taTak(e)
         }
         onPointerMoveCapture={vedFlytt}
         onPointerUpCapture={vedOpp}
         onPointerCancelCapture={vedOpp}
         // Dokumentet under skal ikke flytte markøren eller fokus.
-        onMouseDown={(e) => !erEgen(e.target) && e.preventDefault()}
+        onMouseDown={(e) => !harEgneHendelser(e.target) && e.preventDefault()}
         // På Linux limer midtre knapp inn i dokumentet når den slippes.
         onMouseUp={(e) => e.button === 1 && e.preventDefault()}
         onKeyDown={(e) => {
@@ -266,9 +267,6 @@ export function Storflate({
     </div>
   );
 }
-
-const erEgen = (mal: EventTarget) =>
-  mal instanceof Element && !!mal.closest('[data-egne-hendelser]');
 
 /** Midten av pekerne, og avstanden mellom de to første. */
 function tyngdepunkt(pekere: ReadonlyMap<number, Punkt>): Punkt & { spenn: number } {

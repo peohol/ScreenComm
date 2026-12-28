@@ -62,6 +62,14 @@ const kilden = (page: Page, p: Punkt): Promise<Punkt> =>
 const skala = async (page: Page) =>
   (await stedet(page, 1000, 0)).x / 1000 - (await stedet(page, 0, 0)).x / 1000;
 
+const vekslLupe = (page: Page) =>
+  page.evaluate(async () => {
+    const { vekslLupe } = await import(
+      /* @vite-ignore */ '/src/illustrasjon/handlinger.ts' as string
+    );
+    (window as unknown as { redaktor: Redaktor }).redaktor.utfor(vekslLupe);
+  });
+
 const vekslHaand = (page: Page) =>
   page.evaluate(async () => {
     const { velgHaand } = await import(
@@ -338,6 +346,61 @@ test('utsnitt og sladd dekker det lupen viste', async ({ page }) => {
     expect({ x: r.x + r.bredde, y: r.y + r.hoyde }).toEqual(naer(sikte.x, sikte.y, 1));
   }
 });
+
+for (const stor of [false, true]) {
+  test(`lupen er klar til det neste målet rett etter skriving, ${stor ? 'stort' : 'på arket'}`, async ({
+    page,
+  }) => {
+    await (stor ? apneStor : apne)(page, 'tekstboks-peker');
+    await dra(page, [
+      [400, 300],
+      [700, 500],
+    ]);
+    const felt = page.locator('.tekstfelt');
+    await expect(felt).toBeFocused();
+    await page.keyboard.type('Tekst en');
+
+    // Over teksten det skrives i, er lupen i veien.
+    const boks = await felt.boundingBox();
+    if (!boks) throw new Error('Mangler skrivefelt');
+    await page.keyboard.down('Alt');
+    await page.mouse.move(boks.x + boks.width / 2, boks.y + boks.height / 2, { steps: 2 });
+    await expect(lupen(page)).toHaveCount(0);
+
+    const neste = await stedet(page, 1200, 250);
+    const peker = { x: Math.round(neste.x), y: Math.round(neste.y) };
+    await page.mouse.move(peker.x, peker.y, { steps: 3 });
+    await expect(lupen(page)).toBeVisible();
+    await expect(felt).toBeFocused();
+    const sikte = await siktepunkt(page);
+    await page.keyboard.up('Alt');
+    await expect(lupen(page)).toHaveCount(0);
+
+    // Med bryteren på er den borte mens det skrives, også med Alt og en bokstav.
+    await vekslLupe(page);
+    await page.mouse.move(peker.x + 1, peker.y);
+    await page.mouse.move(peker.x, peker.y);
+    await expect(lupen(page)).toBeVisible();
+    await page.keyboard.type('!');
+    await expect(lupen(page)).toHaveCount(0);
+    await page.keyboard.press('Alt+x');
+    await expect(lupen(page)).toHaveCount(0);
+
+    // Målet er der lupen viste, alt når knappen trykkes ned.
+    await page.mouse.move(peker.x + 1, peker.y);
+    await page.mouse.move(peker.x, peker.y);
+    await expect(lupen(page)).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.move(peker.x + 40, peker.y + 120, { steps: 3 });
+    await page.mouse.up();
+    await page.keyboard.type('Tekst to');
+    const alle = await objekter(page);
+    expect(alle).toHaveLength(2);
+    const ny = alle.at(-1);
+    if (ny?.type !== 'tekstboks') throw new Error('Mangler tekstboks');
+    expect(ny.pekere[0]?.maal).toEqual(naer(sikte.x, sikte.y, 1));
+  });
+}
 
 test('lupen følger håndtaket som flyttes med piltastene når bryteren er på', async ({ page }) => {
   await apne(page, 'velg', { objekter: [rektangel({ x: 400, y: 300, bredde: 300, hoyde: 200 })] });

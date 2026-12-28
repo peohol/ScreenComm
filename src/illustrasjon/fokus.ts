@@ -29,3 +29,7 @@ export function useFokusTilDokumentet(element: RefObject<HTMLElement | null>, re
     return () => flyttFokus(e, () => redaktor.visning?.focus());
   }, [element, redaktor]);
 }
+
+/** Skrivefelt og knapper som håndterer peker og taster selv, også når de ligger oppå bildet. */
+export const harEgneHendelser = (mal: EventTarget | null): boolean =>
+  mal instanceof Element && !!mal.closest('[data-egne-hendelser]');

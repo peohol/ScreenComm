@@ -70,6 +70,11 @@ test('nummererte kommentarer skrives ved siden av bildet', async ({ page }) => {
     await page.mouse.click(x, y);
     await expect(page.locator('.kommentarfelt').last()).toBeFocused();
     await page.keyboard.type(tekst);
+    // Klar til å sikte på det neste uten å avslutte skrivingen først.
+    await page.keyboard.down('Alt');
+    await page.mouse.move(x + 60, y - 40, { steps: 2 });
+    await expect(page.locator('.lupe')).toBeVisible();
+    await page.keyboard.up('Alt');
     await page.keyboard.press('Escape');
   }
   // Listen finnes bare ett sted, og dekker ikke bildet. Hele bildet synes fortsatt.

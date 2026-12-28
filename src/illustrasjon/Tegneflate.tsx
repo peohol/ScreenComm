@@ -25,7 +25,7 @@ import type { Redaktor } from '../redigering/redaktor';
 import { Beskjaeringslag, Beskjaeringstegning } from './beskjaering/Beskjaeringslag';
 import { beskjaer, flytterUtsnittet, kantVed } from './beskjaering/gest';
 import { velgKant } from './beskjaering/handlinger';
-import { medStedIRo, useFokusTilDokumentet } from './fokus';
+import { harEgneHendelser, medStedIRo, useFokusTilDokumentet } from './fokus';
 import { draHaandtak, flyttObjekt, type Gest, tegn } from './gest';
 import { apneStor, avsluttSkriving, velgObjekt } from './handlinger';
 import { Lupe, visPiksler } from './Lupe';
@@ -177,7 +177,7 @@ export function Tegneflate({
         dekker,
       };
     }
-    if (naa.skriver || !(naa.lupe || alt) || peker?.finger) return null;
+    if (!(naa.lupe || alt) || peker?.finger) return null;
     const id = peker ? peker.haandtak : naa.haandtak;
     const haandtak = (beskjaerer ? kanter : valgteHaandtak)?.find(
       (h) => h.id === id && h.art !== 'ny',
@@ -186,7 +186,7 @@ export function Tegneflate({
       const punkt = haandtak?.punkt ?? kildepunkt({ clientX: peker.x, clientY: peker.y });
       return { punkt, skala, ved: peker, finger: false };
     }
-    if (!haandtak) return null;
+    if (!haandtak || naa.skriver) return null;
     const ved = punktTil(tilSkjerm(), haandtak.punkt);
     return { punkt: haandtak.punkt, skala, ved, finger: false };
   });
@@ -284,7 +284,7 @@ export function Tegneflate({
     }
     // Hånden i stor flate tar alle trykk.
     if (e.button !== 0 || !e.isPrimary || tegning.verktoy === PANORER) return;
-    if (e.target instanceof Element && e.target.closest('[data-egne-hendelser]')) return;
+    if (harEgneHendelser(e.target)) return;
     klikk.current.forDette = data;
     const p = kildepunkt(e);
     const gest = velgGest(e, p);
