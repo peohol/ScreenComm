@@ -62,7 +62,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/lagring.spec.ts --project app --repeat-each 12 # MIDLERTIDIG
       - run: npm run e2e
+      # Viser hva som sto på siden da prøven feilet, så feilen kan forstås rett fra loggen.
+      - if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
       # Åpnes med «npx playwright show-trace». Uten sporet kan en sjelden feil ikke forklares.
       - if: failure()
         uses: actions/upload-artifact@v7

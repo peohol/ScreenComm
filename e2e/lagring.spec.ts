@@ -418,6 +418,10 @@ test('prøv igjen åpner det forrige dokumentet etter en feil ved oppstart', asy
   await tittel(page).fill('Forrige');
   await lagret(page);
   await page.addInitScript(() => {
+    const linjer: string[] = [];
+    Object.assign(window, { linjer, logg: (...x: unknown[]) => linjer.push(`${Math.round(performance.now())} ${x.join(' | ')}`) });
+    for (const e of ['visibilitychange', 'pointerdown', 'pointerup', 'click', 'input', 'focusin'])
+      document.addEventListener(e, (h) => linjer.push(`${Math.round(performance.now())} ${e} ${(h.target as HTMLElement).outerHTML?.slice(0, 80)}`), true);
     const apne = IDBFactory.prototype.open;
     IDBFactory.prototype.open = () => {
       IDBFactory.prototype.open = apne;
@@ -430,7 +434,12 @@ test('prøv igjen åpner det forrige dokumentet etter en feil ved oppstart', asy
   // Feiler det flere ganger, er det fortsatt det forrige dokumentet som huskes.
   await page.reload();
   await provIgjen.click();
-  await expect(tittel(page)).toHaveValue('Forrige');
+  try {
+    await expect(tittel(page)).toHaveValue('Forrige');
+  } catch (feil) {
+    console.log('DIAGNOSE', await page.evaluate(() => (window as unknown as { linjer: string[] }).linjer.join('\n')), await page.locator('.topp').innerText());
+    throw feil;
+  }
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
