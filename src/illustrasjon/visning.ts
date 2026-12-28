@@ -5,7 +5,6 @@ import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
 export interface Feste {
   id: string;
   sted: HTMLElement;
-  valgt: boolean;
 }
 
 /**
@@ -34,14 +33,13 @@ export class Festelager {
     const sted = document.createElement('figure');
     sted.contentEditable = 'false';
     const { id } = illustrasjonI(forste);
-    this.#sett([...this.#fester, { id, sted, valgt: false }]);
-    const velg = (valgt: boolean) =>
-      this.#sett(this.#fester.map((f) => (f.sted === sted ? { ...f, valgt } : f)));
+    this.#sett([...this.#fester, { id, sted }]);
     return {
       dom: sted,
       update: (node: Node) => erIllustrasjon(node) && illustrasjonI(node).id === id,
-      selectNode: () => velg(true),
-      deselectNode: () => velg(false),
+      // Tegneflaten leser utvalget selv. Uten disse gjør ProseMirror hele bildet flyttbart med dra.
+      selectNode: () => {},
+      deselectNode: () => {},
       // Skrivefelt og håndtak i illustrasjonen styrer sine egne hendelser.
       stopEvent: (e) => e.target instanceof Element && !!e.target.closest('[data-egne-hendelser]'),
       ignoreMutation: () => true,

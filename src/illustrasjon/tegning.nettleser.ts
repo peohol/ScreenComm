@@ -209,8 +209,8 @@ test('pek, skriv og fortsett under bildet uten å gripe til verktøylinjen', asy
   expect(endret).toMatchObject({ tekst: 'Ny tekst', pekere: boks.pekere });
 
   await page.keyboard.press('Escape');
-  await page.keyboard.type('Videre. ');
-  await expect(page.locator('.dokument > p').last()).toHaveText('Videre. Under bildet');
+  await page.keyboard.type('Videre');
+  await expect(page.locator('.dokument > figure + p').first()).toHaveText('Videre');
 });
 
 test('spissen står fast når boksen flyttes, og skjules bare når målet er i boksen', async ({
@@ -305,6 +305,8 @@ test('alt kan gjøres fra tastaturet', async ({ page }) => {
       { type: 'sladd', id: 'sladd', rekt: { x: 100, y: 100, bredde: 300, hoyde: 80 } },
     ],
   });
+  // Først håndtaket som flytter hele bildet, så markeringene.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Pil', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowRight');

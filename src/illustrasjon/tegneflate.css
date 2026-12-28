@@ -153,6 +153,7 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
   hyphens: none;
+  tab-size: 2.4em;
   font-kerning: normal;
   font-variant-ligatures: none;
   text-rendering: geometricPrecision;

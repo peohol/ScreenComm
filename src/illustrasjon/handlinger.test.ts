@@ -31,6 +31,7 @@ function lag() {
   const redaktor = new Redaktor(
     {
       maaler: testmaaler,
+      hentOriginal: async () => new Blob(),
       bildeadresse: (id) => id,
       leggTilBilde: async () => TESTBILDE,
       utvidelser: [tegnetilstand(testmaaler)],

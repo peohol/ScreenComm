@@ -1,5 +1,5 @@
 import { type Command, NodeSelection } from 'prosemirror-state';
-import { nyId } from '../dokument/lag';
+import { medNyeIder, nyId } from '../dokument/lag';
 import type { Illustrasjon, Objekt } from '../dokument/skjema';
 import type { Angretrinn } from '../redigering/historikk';
 import { finnIllustrasjon } from '../redigering/historikk';
@@ -90,16 +90,13 @@ export const dupliser = paaValgt(({ illustrasjon: ill, objekt, tegning, omgivels
   if (tegning.nytt) return null;
   const avstand = DUPLIKATAVSTAND * omgivelser.punkt;
   const flyttet = reglerFor(objekt).flytt(objekt, avstand, avstand);
-  const kopi: Objekt = {
-    ...plassertHer(flyttet, ill),
-    id: nyId(),
-    ...(flyttet.type === 'tekstboks' && {
-      pekere: flyttet.pekere.map(({ maal }) => ({
-        id: nyId(),
-        maal: { x: maal.x + avstand, y: maal.y + avstand },
-      })),
-    }),
-  } as Objekt;
+  const kopi = medNyeIder(plassertHer(flyttet, ill));
+  if (kopi.type === 'tekstboks') {
+    kopi.pekere = kopi.pekere.map((p) => ({
+      ...p,
+      maal: { x: p.maal.x + avstand, y: p.maal.y + avstand },
+    }));
+  }
   const objekter = ill.objekter.flatMap((o) => (o === objekt ? [o, kopi] : [o]));
   return { ill: { ...ill, objekter }, tegning: { ...INGEN_VALGT, valgt: kopi.id } };
 });
