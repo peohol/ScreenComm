@@ -88,7 +88,9 @@ export const dokumentcss = [
   }),
   // Luften etter den siste kommentaren på et ark regnes ikke med i høyden.
   regel('.dokument .kommentarer li:last-child', { 'padding-bottom': 0 }),
-  regel(`${IARK} .dokument .kommentarer li:has(+ li > .arkskille)`, { 'padding-bottom': 0 }),
+  regel(`${IARK} .dokument .kommentarer li:has(+ li > :first-child > .arkskille)`, {
+    'padding-bottom': 0,
+  }),
   regel('.dokument .kommentarer .arkskille, .dokument .kommentarer figcaption', {
     'margin-left': `-${liste.innrykk}pt`,
   }),
@@ -98,12 +100,16 @@ export const dokumentcss = [
     left: 0,
     width: `${2 * MARKORRADIUS}pt`,
     height: `${2 * MARKORRADIUS}pt`,
-    'margin-top': `${(tekststiler.kommentar.storrelse * tekststiler.kommentar.linjehoyde) / 2 - MARKORRADIUS}pt`,
-    'border-radius': '50%',
-    color: '#fff',
-    font: `${tekststiler.markor.vekt} ${MARKORRADIUS * 1.2}pt/${2 * MARKORRADIUS}pt "${tekststiler.markor.familie}"`,
-    'text-align': 'center',
+    font: 'inherit',
+    'margin-top': `calc(${tekststiler.kommentar.linjehoyde / 2}em - ${MARKORRADIUS}pt)`,
   }),
+  // En lang kommentar deles mellom arkene uten å dele teksten: den flyter forbi skillet, som ligger
+  // under så mange linjer som ombrytingen fant plass til.
+  regel('.dokument :is(.linjer, .fortsettelse)', { float: 'left', clear: 'left' }),
+  regel('.dokument .linjer', {
+    height: `calc(var(--linjer) * ${tekststiler.kommentar.linjehoyde}em)`,
+  }),
+  regel('.dokument .fortsettelse', { width: '100%' }),
   // Liggende ark er bredere enn stående og ligger midtstilt over og under dem.
   regel('.dokument', { width: plass(STAENDE) }),
   regel('.dokument [data-retning="liggende"]', {
@@ -116,8 +122,12 @@ export const dokumentcss = [
     'margin-bottom': 0,
   }),
   // Uten ark finnes det ingen skiller, og bildene følger bredden på skjermen.
-  regel(`${ISKRIVING} .dokument :is(.arkskille, li > .arkskille + figcaption)`, {
+  regel(`${ISKRIVING} .dokument :is(.arkskille, .linjer, li .arkskille + figcaption)`, {
     display: 'none',
+  }),
+  // Som brødteksten, så iOS ikke zoomer inn på siden når man begynner å skrive.
+  regel(`${ISKRIVING}[data-smal] .dokument .kommentarer li`, {
+    'font-size': `${tekststiler.brodtekst.storrelse}pt`,
   }),
   regel(`${ISKRIVING} .dokument svg.tegning`, {
     'max-width': '100%',

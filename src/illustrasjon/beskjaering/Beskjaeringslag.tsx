@@ -1,11 +1,11 @@
 import type { ComponentProps, CSSProperties } from 'react';
-import { forkort } from '../../dokument/forkort';
 import type { Illustrasjon, Rekt } from '../../dokument/skjema';
 import { heleBildet } from '../../geometri/beskjaering';
 import { omfang } from '../../geometri/former';
 import { erSynlig, type Synlighet } from '../../geometri/synlighet';
 import { tegnIllustrasjon } from '../../gjengivelse/tegnillustrasjon';
 import type { Tekstmaaler } from '../../gjengivelse/tekstmaal';
+import { somMarkering } from '../markeringer';
 import { reglerFor } from '../objekter/register';
 import { Tegning } from '../Tegning';
 import './beskjaering.css';
@@ -44,8 +44,6 @@ export function Beskjaeringstegning({
   const tegn = (ill: Illustrasjon) => tegnIllustrasjon(ill, numre, markorradius, maaler);
   // Det første elementet er bildet.
   const utenBilde = (ill: Illustrasjon) => tegn(ill).slice(1);
-  // En kommentar som kommer frem igjen, får nummer når draget er ferdig.
-  const kommentarer = synlig.kommentarer.filter((k) => numre.has(k.id));
   const omriss = ({ x, y, bredde, hoyde }: Rekt) => `M${x} ${y}h${bredde}v${hoyde}h${-bredde}z`;
   return (
     <>
@@ -55,7 +53,7 @@ export function Beskjaeringstegning({
         fillRule="evenodd"
         d={omriss(hele.beskjaering) + omriss(ill.beskjaering)}
       />
-      <Tegning elementer={utenBilde({ ...synlig, kommentarer })} bilde={bilde} />
+      <Tegning elementer={utenBilde(synlig)} bilde={bilde} />
       <g className="svak">
         <Tegning
           elementer={utenBilde({ ...hele, objekter: [...fallerUtenfor(ill, resultat)] })}
@@ -79,7 +77,7 @@ function utenfor(ill: Illustrasjon, resultat: Synlighet, markorradius: number): 
       .filter((k) => bort(k.id))
       .map((k) => ({
         id: k.id,
-        navn: k.tekst.trim() ? `Kommentar «${forkort(k.tekst)}»` : 'Kommentar',
+        navn: reglerFor(somMarkering(k)).navn(somMarkering(k)),
         flate: {
           x: k.punkt.x - markorradius,
           y: k.punkt.y - markorradius,

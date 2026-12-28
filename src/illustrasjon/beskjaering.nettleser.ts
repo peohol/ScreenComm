@@ -76,31 +76,36 @@ for (const { zoom, tetthet } of [
 test('viser hva som faller utenfor før beskjæringen er ferdig, og kan avbrytes', async ({
   page,
 }) => {
-  const [pil, boks] = (testdokument.blokker[2] as Illustrasjon).objekter;
-  await apne(page, 'velg', { objekter: [pil as Objekt, boks as Objekt] });
+  const { objekter: alle, kommentarer } = testdokument.blokker[2] as Illustrasjon;
+  const [pil, boks] = alle;
+  await apne(page, 'velg', { objekter: [pil as Objekt, boks as Objekt], kommentarer });
   await page.keyboard.press('Escape');
   await startBeskjaering(page);
   const for_ = await bildet(page);
   const info = page.locator('.beskjaeringsinfo');
   await expect(info).toHaveText('1600 × 900 piksler');
 
-  // Pilen går til (1000, 500), og er utenfor det nye utsnittet. Boksen peker på (1200, 200).
+  // Pilen går til (1000, 500) og kommentarene er på (300, 600) og (1400, 800), så alle tre er
+  // utenfor det nye utsnittet. Boksen peker på (1200, 200).
   const nytt: [number, number][] = [
     [1100, 100],
     [1500, 400],
   ];
   await dra(page, nytt, false);
-  await expect(info).toContainText('Faller utenfor: Pil');
+  await expect(info).toContainText('Faller utenfor: Pil, Kommentar «Flytt feltet hit.»');
   await expect(info).not.toContainText('Tekstboks');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   expect(await bildet(page)).toEqual(for_);
   await expect(info).toHaveText('1600 × 900 piksler');
+  await expect(page.locator('.kommentarer li')).toHaveCount(2);
 
   await dra(page, nytt);
   const { beskjaering, objekter } = await bildet(page);
   expect(beskjaering.bredde).toBeLessThan(410);
   expect(objekter).toEqual(for_.objekter);
+  // De er bare skjult, og kommer tilbake når bildet utvides.
+  await expect(page.locator('.kommentarer li')).toHaveCount(0);
   // Kanten som ble dratt sist, finjusteres med piltastene. Hele draget er ett angretrinn.
   await page.keyboard.press('ArrowRight');
   expect((await bildet(page)).beskjaering).toEqual({ ...beskjaering, x: beskjaering.x + 1 });

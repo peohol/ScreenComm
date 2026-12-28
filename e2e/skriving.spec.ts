@@ -319,7 +319,7 @@ test.describe('smal skjerm', () => {
     await ingenSidelengsRulling(page);
 
     const markeringer = page.getByRole('toolbar', { name: 'Markeringer' });
-    await markeringer.getByRole('button', { name: 'Mer' }).tap();
+    await markeringer.getByRole('button', { name: 'Mer', exact: true }).tap();
     await page.getByRole('menuitemcheckbox', { name: 'Rektangel' }).tap();
     const flate = await page.locator('.tegning').boundingBox();
     if (!flate) throw new Error('Bildet vises ikke');

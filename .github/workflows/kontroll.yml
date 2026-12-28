@@ -63,6 +63,17 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # Viser hva som sto på siden da prøven feilet, så feilen kan forstås rett fra loggen.
+      - if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
+      # Åpnes med «npx playwright show-trace». Uten sporet kan en sjelden feil ikke forklares.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nettleserspor
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Ett samlet svar, også når bare dokumentasjon er endret.
   resultat:

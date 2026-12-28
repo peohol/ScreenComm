@@ -9,7 +9,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    trace: 'off',
+    // På GitHub tas sporet vare på når en prøve feiler. Lokalt koster det for mye tid.
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
     // Uten UTF-8 kaller Chromium på Linux alle filer med norske tegn «download».
     launchOptions: { env: { ...process.env, LC_ALL: 'C.UTF-8' } },
   },

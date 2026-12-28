@@ -204,7 +204,7 @@ describe('ombryting', () => {
     }));
     const sider = legg(bilde('i', 1170, 2532, kommentarer));
     expect(tekstPa(sider[0])).not.toContain('Bilde 1');
-    expect(sider[1]?.start).toEqual({ blokk: 0, kommentarId: 'k0', tegn: 0 });
+    expect(sider[1]?.start).toEqual({ blokk: 0, kommentarId: 'k0', tegn: 0, linje: 0 });
     expect(tekstPa(sider[1])).toMatch(/^Bilde 1(?!, fortsetter)/);
     // A4 er 297 mm høyt, med 18 mm marg oppe og 20 mm nede.
     const flate = (259 * 72) / 25.4;

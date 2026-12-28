@@ -1,17 +1,11 @@
 import { nyId } from '../dokument/lag';
-import type { Illustrasjon, Objekt, Punkt } from '../dokument/skjema';
+import type { Illustrasjon, Punkt } from '../dokument/skjema';
 import { laasRetning, pluss } from '../geometri/laas';
 import type { Redaktor } from '../redigering/redaktor';
-import {
-  leggTilPeker,
-  medObjekt,
-  plassertHer,
-  redigerTekst,
-  settInn,
-  velgObjekt,
-} from './handlinger';
+import { leggTilPeker, plassertHer, redigerTekst, settInn, velgObjekt } from './handlinger';
+import { finnMarkering, leggTil, medObjekt } from './markeringer';
 import { reglerFor } from './objekter/register';
-import type { Haandtak, Verktoy } from './objekter/regler';
+import type { Haandtak, Markering, Verktoy } from './objekter/regler';
 import { NY_PEKER } from './objekter/tekstboks';
 import { utseendeFor } from './standardvalg';
 import { omgivelserFor, tegneendring, tegningAv } from './tilstand';
@@ -35,7 +29,7 @@ export function tegn(
   ill: Illustrasjon,
   verktoy: Verktoy,
   start: Punkt,
-  truffet: Objekt | null,
+  truffet: Markering | null,
 ): Gest {
   const omgivelser = omgivelserFor(redaktor.tilstand, ill.id);
   const grunnlag = {
@@ -44,17 +38,17 @@ export function tegn(
     illustrasjon: ill,
     utseende: utseendeFor(tegningAv(redaktor.tilstand).valg, verktoy.id),
   };
-  const sett = (objekt: Objekt | null | undefined, autobredde: boolean) =>
+  const sett = (objekt: Markering | null | undefined, autobredde: boolean) =>
     redaktor.utfor(
       objekt ? settInn(ill.id, objekt, autobredde) : velgObjekt(ill.id, truffet?.id ?? null),
     );
   return {
     vis: (punkter, laast) => {
       const objekt = verktoy.lag(punkter, { ...grunnlag, laast });
-      return objekt && { ...ill, objekter: [...ill.objekter, objekt] };
+      return objekt && leggTil(ill, objekt);
     },
     ferdig: (vist) => {
-      const objekt = vist.objekter.at(-1);
+      const objekt = finnMarkering(vist, grunnlag.id);
       sett(objekt, objekt?.type === 'tekstboks' && objekt.pekere.length > 0);
     },
     klikk: () =>
@@ -65,7 +59,12 @@ export function tegn(
   };
 }
 
-const lagre = (redaktor: Redaktor, ill: Illustrasjon, objekt: Objekt, haandtak?: string | null) =>
+const lagre = (
+  redaktor: Redaktor,
+  ill: Illustrasjon,
+  objekt: Markering,
+  haandtak?: string | null,
+) =>
   redaktor.utfor((state, dispatch) => {
     dispatch?.(
       tegneendring(
@@ -78,13 +77,14 @@ const lagre = (redaktor: Redaktor, ill: Illustrasjon, objekt: Objekt, haandtak?:
     return true;
   });
 
-const finn = (ill: Illustrasjon, id: string) => ill.objekter.find((o) => o.id === id);
-
-/** @param varValgt om objektet hadde fokus før trykket. Et nytt trykk åpner da teksten. */
+/**
+ * @param varValgt om objektet hadde fokus før trykket. Et nytt trykk åpner da teksten. På en
+ * nummermarkør gjør det første trykket det, for den viser ikke teksten selv.
+ */
 export function flyttObjekt(
   redaktor: Redaktor,
   ill: Illustrasjon,
-  objekt: Objekt,
+  objekt: Markering,
   start: Punkt,
   varValgt: boolean,
 ): Gest {
@@ -95,11 +95,11 @@ export function flyttObjekt(
       return medObjekt(ill, plassertHer(ny, ill));
     },
     ferdig: (vist) => {
-      const ny = finn(vist, objekt.id);
+      const ny = finnMarkering(vist, objekt.id);
       if (ny) lagre(redaktor, ill, ny);
     },
     klikk: () => {
-      if (varValgt) redaktor.utfor(redigerTekst);
+      if (varValgt || objekt.type === 'kommentar') redaktor.utfor(redigerTekst);
     },
   };
 }
@@ -107,7 +107,7 @@ export function flyttObjekt(
 export function draHaandtak(
   redaktor: Redaktor,
   ill: Illustrasjon,
-  objekt: Objekt,
+  objekt: Markering,
   haandtak: Haandtak,
   start: Punkt,
 ): Gest {
@@ -131,7 +131,7 @@ export function draHaandtak(
       return medObjekt(ill, plassertHer(ny, ill));
     },
     ferdig: (vist) => {
-      const ny = finn(vist, objekt.id);
+      const ny = finnMarkering(vist, objekt.id);
       if (!ny) return;
       // Pekerspissen beholder fokus, så den kan finjusteres med piltastene eller fjernes.
       const spiss =

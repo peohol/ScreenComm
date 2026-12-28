@@ -1,16 +1,18 @@
 import { farger } from '../../design/dokumentstil';
-import type { Objekt, Objekttype } from '../../dokument/skjema';
 import { ellipse, formverktoyene, rektangel } from './former';
 import { frihand, pennverktoyene } from './frihand';
+import { kommentar, nummermarkor } from './kommentar';
 import { linje, linjeverktoyene } from './linje';
-import type { Objektregler, Utseende, Verktoy } from './regler';
+import type { Markering, Objektregler, Utseende, Verktoy } from './regler';
 import { sladd, sladdeverktoyet } from './sladd';
 import { tekstboks, tekstboksverktoyene } from './tekstboks';
 import { utsnitt, utsnittsverktoyet } from './utsnitt';
 
 /** Verktøyene i den rekkefølgen de står i linjen. Det første er klart ved aller første bilde. */
 export const VERKTOY: readonly [Verktoy, ...Verktoy[]] = [
-  ...(tekstboksverktoyene as [Verktoy, ...Verktoy[]]),
+  tekstboksverktoyene[0],
+  nummermarkor,
+  tekstboksverktoyene[1],
   ...linjeverktoyene,
   ...formverktoyene,
   ...pennverktoyene,
@@ -18,7 +20,7 @@ export const VERKTOY: readonly [Verktoy, ...Verktoy[]] = [
   sladdeverktoyet,
 ];
 
-const REGLER: { [T in Objekttype]: Objektregler<Extract<Objekt, { type: T }>> } = {
+const REGLER: { [T in Markering['type']]: Objektregler<Extract<Markering, { type: T }>> } = {
   frihand,
   linje,
   rektangel,
@@ -26,9 +28,10 @@ const REGLER: { [T in Objekttype]: Objektregler<Extract<Objekt, { type: T }>> } 
   tekstboks,
   utsnitt,
   sladd,
+  kommentar,
 };
 
-export const reglerFor = <O extends Objekt>(objekt: O): Objektregler<O> =>
+export const reglerFor = <O extends Markering>(objekt: O): Objektregler<O> =>
   // TypeScript kan ikke følge at oppslaget på typen gir reglene for nettopp det objektet.
   REGLER[objekt.type] as unknown as Objektregler<O>;
 

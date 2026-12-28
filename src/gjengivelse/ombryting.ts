@@ -30,6 +30,8 @@ export interface Arkstart {
   kommentarId: string | null;
   /** Tegnposisjon i blokken eller kommentaren. 0 betyr at den begynner på dette arket. */
   tegn: number;
+  /** Antall linjer av blokken eller kommentaren som står på arkene før. */
+  linje: number;
 }
 
 export interface Ark {
@@ -237,7 +239,7 @@ class Ombryter {
   }
 
   kjor(): Ombryting {
-    this.#nyttArk({ blokk: 0, kommentarId: null, tegn: 0 });
+    this.#nyttArk({ blokk: 0, kommentarId: null, tegn: 0, linje: 0 });
     this.#blokker.forEach((blokk, i) => {
       if (blokk.type === 'sideskift') this.#sideskift(blokk.retning, i);
       else if (blokk.type === 'illustrasjon') this.#illustrasjon(blokk, i);
@@ -261,7 +263,7 @@ class Ombryter {
 
   /** Et sideskift øverst på et tomt ark gir ingen blank side, bare eventuelt ny retning. */
   #sideskift(retning: Sideretning, i: number) {
-    const start = { blokk: i + 1, kommentarId: null, tegn: 0 };
+    const start = { blokk: i + 1, kommentarId: null, tegn: 0, linje: 0 };
     this.#retning = retning;
     if (this.#erTomt) this.#ark.pop();
     this.#nyttArk(start);
@@ -328,7 +330,7 @@ class Ombryter {
       x: innrykk,
       luftFor: stil.luftFor,
       folge,
-      start: (tegn) => ({ blokk: i, kommentarId: null, tegn }),
+      sted: { blokk: i, kommentarId: null },
       forste: (y) => this.#listemerke(blokk, i, innrykk, y, linjehoyde),
     });
     if (!erOverskrift) this.#bareOverskrift = false;
@@ -345,7 +347,7 @@ class Ombryter {
       x: number;
       luftFor: number;
       folge: number;
-      start: (tegn: number) => Arkstart;
+      sted: Pick<Arkstart, 'blokk' | 'kommentarId'>;
       forste: (y: number) => void;
       vedNyttArk?: () => void;
     },
@@ -366,7 +368,7 @@ class Ombryter {
       }
       if (antall <= 0) {
         if (!this.#erTomt) {
-          this.#nyttArk(valg.start(linjer[i]?.start ?? 0));
+          this.#nyttArk({ ...valg.sted, tegn: linjer[i]?.start ?? 0, linje: i });
           valg.vedNyttArk?.();
           continue;
         }
@@ -444,7 +446,7 @@ class Ombryter {
       if (this.#bareOverskrift && ledig >= plass.hoyde * MINSTE_KRYMPING) {
         plass = illustrasjonsplass(ill, { bredde: this.#flate.bredde, hoyde: ledig }, this.#flate);
       } else {
-        this.#nyttArk({ blokk: i, kommentarId: null, tegn: 0 });
+        this.#nyttArk({ blokk: i, kommentarId: null, tegn: 0, linje: 0 });
         topp = 0;
       }
     }
@@ -469,7 +471,7 @@ class Ombryter {
       const minst = bildetekst.hoyde + forsteLinjer(forste.linjer.length) * linjehoyde;
       // Bildeteksten hører til listen og skal aldri stå alene nederst på arket.
       if (this.#side.brukt + minst > this.#flate.hoyde + 0.01) {
-        this.#nyttArk({ blokk: i, kommentarId: forste.kommentar.id, tegn: 0 });
+        this.#nyttArk({ blokk: i, kommentarId: forste.kommentar.id, tegn: 0, linje: 0 });
       }
       bildetekst.tegn();
     }
@@ -480,7 +482,7 @@ class Ombryter {
         x: listemal.innrykk,
         luftFor: 0,
         folge: 0,
-        start: (tegn) => ({ blokk: i, kommentarId: kommentar.id, tegn }),
+        sted: { blokk: i, kommentarId: kommentar.id },
         vedNyttArk: () => this.#bildetekst(ill, ', fortsetter').tegn(),
         forste: (y) =>
           this.#side.elementer.push(

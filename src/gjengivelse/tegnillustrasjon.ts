@@ -5,6 +5,7 @@ import { plasser, rektTil } from '../geometri/avbildning';
 import { pekerstart, pilform } from '../geometri/former';
 import { klippeflate, type Sladd } from '../geometri/synlighet';
 import { ellipsebane, frihandsbane, linjebane, rektbane } from './baner';
+import { lesbarTekstfarge } from './lesbarhet';
 import type { Tegneelement } from './tegneelement';
 import { TEKSTBOKSLUFT, tekstboksoppsett } from './tekstboks';
 import type { Tekstmaaler } from './tekstmaal';
@@ -12,7 +13,6 @@ import type { Tekstmaaler } from './tekstmaal';
 type Strek = { farge: string; tykkelse: number };
 
 const SLADDFARGE = '#000000';
-const HVIT = '#ffffff';
 
 /**
  * Tegner det `synlighet` har sluppet gjennom, bakerst først og i kildepiksler. Bildet, deretter
@@ -167,16 +167,18 @@ export function tegnMarkor(
   const skrift = { familie, vekt, sperring, kursiv: false, storrelse };
   const flate = { x: x - radius, y: y - radius, bredde: 2 * radius, hoyde: 2 * radius };
   const bredde = maaler.bredde(tekst, skrift);
+  // På en lys markør er både tallet og ringen mørke, ellers synes de ikke.
+  const farge = lesbarTekstfarge(kommentar.farge);
   // Tall har omtrent samme høyde som store bokstaver, 0,7 av skriftstørrelsen.
   return [
-    bane(ellipsebane(flate), { farge: HVIT, tykkelse: radius * 0.18 }, kommentar.farge, 1),
+    bane(ellipsebane(flate), { farge, tykkelse: radius * 0.18 }, kommentar.farge, 1),
     {
       type: 'tekst',
       x: hoyre(flate) - radius - bredde / 2,
       y: y + storrelse * 0.35,
       tekst,
       skrift,
-      farge: HVIT,
+      farge,
       dekkevne: 1,
     },
   ];

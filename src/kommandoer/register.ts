@@ -1,3 +1,4 @@
+import { chainCommands } from 'prosemirror-commands';
 import type { Command } from 'prosemirror-state';
 import { beskjaeringskommandoer } from './beskjaering';
 import { bildekommandoer } from './bilde';
@@ -33,8 +34,15 @@ const somSnarvei =
   (...med) =>
     utfor(...med) || tast.startsWith('Mod-');
 
+/**
+ * Flere handlinger kan ha samme tast. Den som er registrert sist, er mest bestemt og prøves først,
+ * og de andre får tasten når den ikke gjelder.
+ */
+const tabell = new Map<string, Command[]>();
+for (const { snarveier: taster = [], utfor } of Object.values<Kommando>(kommandoer)) {
+  for (const tast of taster) tabell.set(tast, [utfor, ...(tabell.get(tast) ?? [])]);
+}
+
 export const snarveier: Record<string, Command> = Object.fromEntries(
-  Object.values<Kommando>(kommandoer).flatMap((k) =>
-    (k.snarveier ?? []).map((tast) => [tast, somSnarvei(tast, k.utfor)]),
-  ),
+  [...tabell].map(([tast, utfor]) => [tast, somSnarvei(tast, chainCommands(...utfor))]),
 );

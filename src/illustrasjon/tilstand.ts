@@ -13,8 +13,9 @@ import { avledetAv } from '../redigering/avledet';
 import { type Angretrinn, byttIllustrasjoner, finnIllustrasjon } from '../redigering/historikk';
 import { tilInnhold } from '../redigering/omforming';
 import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
+import { finnMarkering } from './markeringer';
 import { finnVerktoy, VERKTOY } from './objekter/register';
-import type { Omgivelser } from './objekter/regler';
+import type { Markering, Omgivelser } from './objekter/regler';
 import { lagreTegnevalg, lesTegnevalg, type Tegnevalg } from './standardvalg';
 
 export const VELG = 'velg';
@@ -23,11 +24,11 @@ export const VELG = 'velg';
 export interface Tegnetilstand {
   /** `velg`, eller id-en til et verktøy i `VERKTOY`. */
   verktoy: string;
-  /** Objektet i den valgte illustrasjonen som har fokus. */
+  /** Objektet eller kommentaren i den valgte illustrasjonen som har fokus. */
   valgt: string | null;
   /** Håndtaket piltastene flytter, i stedet for hele objektet. */
   haandtak: string | null;
-  /** Om brukeren skriver i det valgte objektet. */
+  /** Om brukeren skriver i det valgte objektet. En kommentar skrives i listen under bildet. */
   skriver: boolean;
   /** En ny tekstboks. Den kommer med i dokumentet når den får tekst. */
   nytt: Objekt | null;
@@ -77,11 +78,12 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
           neste.valg = { ...neste.valg, sisteVerktoy: neste.verktoy };
         }
         // Objektet kan være borte etter angring.
+        const { valgt, nytt } = neste;
         const finnes =
-          neste.valgt === null ||
-          neste.valgt === neste.nytt?.id ||
-          naa?.objekter.some((o) => o.id === neste.valgt) ||
-          andresSladder(ny, naa).some((s) => s.id === neste.valgt);
+          valgt === null ||
+          valgt === nytt?.id ||
+          (naa && finnMarkering(naa, valgt)) ||
+          andresSladder(ny, naa).some((s) => s.id === valgt);
         return naa && finnes ? neste : { ...neste, ...INGEN_VALGT };
       },
     },
@@ -148,7 +150,7 @@ export function omgivelserFor(state: EditorState, id: string): Omgivelser {
 
 export interface Valgt {
   illustrasjon: Illustrasjon;
-  objekt: Objekt;
+  objekt: Markering;
   tegning: Tegnetilstand;
   omgivelser: Omgivelser;
 }
@@ -159,7 +161,7 @@ export function valgtObjekt(state: EditorState): Valgt | null {
   if (!aktiv) return null;
   const tegning = tegningAv(state);
   const illustrasjon = medNytt(medAlleSladder(state, aktiv), tegning.nytt);
-  const objekt = illustrasjon.objekter.find((o) => o.id === tegning.valgt);
+  const objekt = tegning.valgt && finnMarkering(illustrasjon, tegning.valgt);
   if (!objekt) return null;
   return { illustrasjon, objekt, tegning, omgivelser: omgivelserFor(state, aktiv.id) };
 }
@@ -202,4 +204,4 @@ export function tegneendring(
   return settTegning(tr, { ...(nytt && { nytt: ventende }), ...tegning });
 }
 
-export const erTom = (o: Objekt): boolean => o.type === 'tekstboks' && o.tekst.trim() === '';
+export const erTom = (o: Markering): boolean => o.type === 'tekstboks' && o.tekst.trim() === '';

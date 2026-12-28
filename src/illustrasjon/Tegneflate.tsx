@@ -9,8 +9,9 @@ import {
   useState,
 } from 'react';
 import './tegneflate.css';
-import { snitt } from '../dokument/rekt';
-import type { Illustrasjon, Objekt, Punkt, Rekt } from '../dokument/skjema';
+import { nummerer } from '../dokument/nummerering';
+import { snitt, utvid } from '../dokument/rekt';
+import type { Illustrasjon, Punkt, Rekt } from '../dokument/skjema';
 import { plasser, punktFra, punktTil } from '../geometri/avbildning';
 import { omfang } from '../geometri/former';
 import type { Illustrasjonsplass } from '../geometri/plass';
@@ -22,9 +23,10 @@ import { beskjaer, flytterUtsnittet } from './beskjaering/gest';
 import { velgKant } from './beskjaering/handlinger';
 import { medStedIRo, useFokusTilDokumentet } from './fokus';
 import { draHaandtak, flyttObjekt, type Gest, tegn } from './gest';
-import { avsluttSkriving, medObjekt, velgObjekt } from './handlinger';
+import { avsluttSkriving, velgObjekt } from './handlinger';
+import { medObjekt, somMarkering } from './markeringer';
 import { finnVerktoy, reglerFor } from './objekter/register';
-import type { Haandtak, Omgivelser } from './objekter/regler';
+import type { Haandtak, Markering, Omgivelser } from './objekter/regler';
 import { rekthaandtak } from './objekter/rekthaandtak';
 import { Tegning, visningsrute } from './Tegning';
 import { Tekstfelt } from './Tekstfelt';
@@ -89,13 +91,18 @@ export function Tegneflate({
   const resultat =
     (vist === lagret && avledet.synlighet.get(data.id)) || synlighetAv(vist, redaktor);
   // Markeringer som er skjult av en sladd, kan fortsatt velges og flyttes frem igjen.
-  const underSladd = (o: Objekt) =>
-    !erSynlig(o, resultat) && resultat.skjult.get(o.id) === 'sladdet';
-  const synlige = vist.objekter.filter((o) =>
-    o.type === 'sladd'
-      ? snitt(o.rekt, vist.beskjaering)
-      : erSynlig(o, resultat) || (aktiv && underSladd(o)),
-  );
+  const underSladd = (o: Markering) =>
+    o.type !== 'kommentar' && !erSynlig(o, resultat) && resultat.skjult.get(o.id) === 'sladdet';
+  const synlige: Markering[] = [
+    ...vist.objekter.filter((o) =>
+      o.type === 'sladd'
+        ? snitt(o.rekt, vist.beskjaering)
+        : erSynlig(o, resultat) || (aktiv && underSladd(o)),
+    ),
+    ...resultat.synlig.kommentarer.map(somMarkering),
+  ];
+  // En markør som er på vei inn, får nummeret den kommer til å få.
+  const numre = (vist === lagret ? avledet.nummerering : numreMed(resultat, redaktor)).kommentarer;
   const valgt = aktiv ? (synlige.find((o) => o.id === tegning.valgt) ?? null) : null;
   const skriveboks = valgt?.type === 'tekstboks' && tegning.skriver ? valgt : null;
   // Skrivefeltet viser teksten mens den redigeres.
@@ -112,14 +119,21 @@ export function Tegneflate({
     // Hundredels piksler er mer enn nøyaktig nok, og holder arbeidsfilen liten.
     return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
   };
-  const treff = (p: Punkt, pekertype: string): Objekt | null => {
+  const treffer = (o: Markering, p: Punkt, margin: number) =>
+    reglerFor(o).treffer(o, p, o.type === 'kommentar' ? margin + markorradius : margin);
+  const treff = (p: Punkt, pekertype: string): Markering | null => {
     const margin = forPeker(TREFFMARGIN, pekertype) / tilSkjerm().skala;
     const ovenfra = [
       ...synlige.filter((o) => o.type === 'sladd'),
       ...synlige.filter((o) => o.type !== 'sladd'),
     ].reverse();
-    return ovenfra.find((o) => reglerFor(o).treffer(o, p, margin)) ?? null;
+    return ovenfra.find((o) => treffer(o, p, margin)) ?? null;
   };
+
+  /** Trykket gjelder det som ligger der fra før, også når et verktøy er klart til å tegne. */
+  const griper = (truffet: Markering | null) =>
+    !!truffet &&
+    (!verktoy || (!verktoy.tegnerOver && (truffet === valgt || truffet.type === 'kommentar')));
 
   // --- Drag ---
 
@@ -187,8 +201,8 @@ export function Tegneflate({
     const truffet = treff(p, e.pointerType);
     // Rammen rundt boksen det skrives i, flytter den. Alt annet avslutter skrivingen.
     if (tegning.skriver && aktiv && truffet !== valgt) redaktor.utfor(avsluttSkriving);
-    const paaValgt = !!valgt && !!truffet && reglerFor(valgt).treffer(valgt, p, 0);
-    if (verktoy && !(truffet === valgt && truffet && !verktoy.tegnerOver)) {
+    const paaValgt = !!valgt && !!truffet && treffer(valgt, p, 0);
+    if (verktoy && !griper(truffet)) {
       // En ny boks uten tekst forsvinner når brukeren tegner noe annet.
       const ill = truffet !== valgt || !truffet ? lagret : grunnlag;
       return tegn(redaktor, ill, verktoy, p, truffet);
@@ -233,10 +247,7 @@ export function Tegneflate({
     if (!d) {
       if (e.pointerType === 'mouse') {
         const p = kildepunkt(e);
-        const over = beskjaerer ? null : treff(p, 'mouse');
-        const flytter = beskjaerer
-          ? flytterUtsnittet(data, p)
-          : over && (!verktoy || (over === valgt && !verktoy.tegnerOver));
+        const flytter = beskjaerer ? flytterUtsnittet(data, p) : griper(treff(p, 'mouse'));
         e.currentTarget.style.cursor = flytter ? 'move' : verktoy || beskjaerer ? 'crosshair' : '';
       }
       return;
@@ -313,19 +324,13 @@ export function Tegneflate({
         >
           {beskjaerer ? (
             <Beskjaeringstegning
-              {...{ resultat, markorradius, bilde }}
+              {...{ resultat, numre, markorradius, bilde }}
               ill={vist}
-              numre={avledet.nummerering.kommentarer}
               maaler={tegning.maaler}
             />
           ) : (
             <Tegning
-              elementer={tegnIllustrasjon(
-                tegnes,
-                avledet.nummerering.kommentarer,
-                markorradius,
-                tegning.maaler,
-              )}
+              elementer={tegnIllustrasjon(tegnes, numre, markorradius, tegning.maaler)}
               bilde={bilde}
             />
           )}
@@ -354,12 +359,14 @@ export function Tegneflate({
             <Objektlag
               key={o.id}
               objekt={o}
+              navn={
+                o.type === 'kommentar'
+                  ? `${numre.get(o.id)}. ${reglerFor(o).navn(o)}`
+                  : reglerFor(o).navn(o)
+              }
+              flate={flateTil(o, markorradius, vist.beskjaering)}
               haandtak={o === valgt ? synligeHaandtak(o, omgivelser, plass) : null}
               fokus={tegning.haandtak}
-              flate={
-                (o.type === 'sladd' && snitt(o.rekt, vist.beskjaering)) ||
-                (o.type === 'tekstboks' ? o.rekt : omfang(o))
-              }
               skjult={underSladd(o)}
               sted={sted}
               boks={boks}
@@ -383,6 +390,7 @@ export function Tegneflate({
 
 function Objektlag({
   objekt,
+  navn,
   flate,
   skjult,
   haandtak,
@@ -393,7 +401,8 @@ function Objektlag({
   redaktor,
   children,
 }: {
-  objekt: Objekt;
+  objekt: Markering;
+  navn: string;
   flate: Rekt;
   /** Dekket av en sladd, så objektet ikke blir med når dokumentet deles. */
   skjult: boolean;
@@ -408,7 +417,6 @@ function Objektlag({
 }) {
   const knapp = useRef<HTMLButtonElement>(null);
   useFokusTilDokumentet(knapp, redaktor);
-  const navn = reglerFor(objekt).navn(objekt);
   return (
     <>
       <button
@@ -419,6 +427,7 @@ function Objektlag({
         data-ramme={trengerRamme(objekt) || undefined}
         data-type={objekt.type}
         data-skjult={skjult || undefined}
+        data-markor={objekt.type === 'kommentar' ? objekt.id : undefined}
         aria-label={skjult ? `${navn}, skjult av sladd og blir ikke delt` : navn}
         aria-pressed={!!haandtak}
         style={boks(flate)}
@@ -476,19 +485,26 @@ function Haandtaksknapp({
   );
 }
 
+function flateTil(o: Markering, markorradius: number, beskjaering: Rekt): Rekt {
+  if (o.type === 'kommentar') return utvid({ ...o.punkt, bredde: 0, hoyde: 0 }, markorradius);
+  if (o.type === 'sladd') return snitt(o.rekt, beskjaering) ?? o.rekt;
+  return o.type === 'tekstboks' ? o.rekt : omfang(o);
+}
+
 /** Former der håndtakene ikke viser alene hva som er valgt. */
-const trengerRamme = (o: Objekt) =>
+const trengerRamme = (o: Markering) =>
   o.type === 'frihand' ||
   o.type === 'ellipse' ||
   (o.type === 'tekstboks' && !o.ramme && !o.bakgrunn);
 
 /** Håndtakene det er plass til. Små objekter får bare hjørner, så de ikke ligger oppå hverandre. */
 function synligeHaandtak(
-  objekt: Objekt,
+  objekt: Markering,
   omgivelser: Omgivelser,
   { tilArk }: Illustrasjonsplass,
 ): Haandtak[] {
   const alle = reglerFor(objekt).haandtak(objekt, omgivelser);
+  if (objekt.type === 'kommentar') return alle;
   if (!alle.some((h) => h.art === 'hjorne')) return alle;
   const { bredde, hoyde } = omfang(objekt);
   const plass = (PLASS_TIL_KANTHAANDTAK * 72) / 96 / tilArk.skala;
@@ -507,4 +523,14 @@ function synlighetAv(ill: Illustrasjon, redaktor: Redaktor): Synlighet {
       : [],
   );
   return synlighet(ill, andres);
+}
+
+/** Numrene slik de blir når illustrasjonen ser ut som i `resultat`. */
+function numreMed({ synlig }: Synlighet, { avledet }: Redaktor) {
+  return nummerer(
+    avledet.innhold.blokker.map((b) => {
+      if (b.type !== 'illustrasjon') return b;
+      return b.id === synlig.id ? synlig : (avledet.synlighet.get(b.id)?.synlig ?? b);
+    }),
+  );
 }

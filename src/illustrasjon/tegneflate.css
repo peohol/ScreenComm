@@ -97,6 +97,18 @@
   box-shadow: 0 0 0 calc(4 * var(--bredde)) var(--tusj);
 }
 
+/* Markøren har ingen håndtak. Ringen er den samme som rundt nummeret i listen. */
+.objekt[data-markor] {
+  border-radius: 50%;
+  scroll-margin-block: 6rem;
+}
+
+.objekt[data-markor][data-valgt] {
+  box-shadow:
+    0 0 0 calc(3px / var(--visningszoom, 1)) var(--tusj),
+    0 0 0 calc(4px / var(--visningszoom, 1)) var(--blekk);
+}
+
 /* Klikkflaten er større enn det som synes. */
 .haandtak {
   --maal: calc(var(--handtak-treff) / var(--visningszoom, 1));
