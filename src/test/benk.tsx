@@ -4,8 +4,11 @@ import '../design/tokens.css';
 import '../design/ikoner/ikoner.css';
 import '../ui/app.css';
 import { klargjorForDeling } from '../deling/klargjoring';
-import { tegnArk } from '../deling/lerret';
+import { tegnFlate } from '../deling/lerret';
+import { lagMarkdownpakke } from '../deling/markdown';
 import { lagPdf } from '../deling/pdf';
+import { type Delingsfil, lagBildefil } from '../deling/png';
+import { lagPrompt } from '../deling/prompt';
 import type { Dokument } from '../dokument/skjema';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
@@ -77,12 +80,30 @@ export async function pdfAv(dokument: Dokument, bilde: Provebilde): Promise<Uint
   return lagPdf(grunnlag, maaler);
 }
 
+/** De andre delingsformatene: pakken med Markdown, én PNG per bilde, og prompten. */
+export async function filerAv(dokument: Dokument, bilde: Provebilde) {
+  const { grunnlag, maaler } = await grunnlagFor(dokument, bilde);
+  const les = async ({ navn, innhold }: Delingsfil) => ({
+    navn,
+    bytes: new Uint8Array(await innhold.arrayBuffer()),
+  });
+  const png = [];
+  for (const id of grunnlag.numre.bilder.keys()) {
+    png.push(await les(await lagBildefil(grunnlag, id, maaler)));
+  }
+  return {
+    markdown: await les(await lagMarkdownpakke(grunnlag, maaler)),
+    png,
+    prompt: lagPrompt(grunnlag),
+  };
+}
+
 /** Alle fargene i forhåndsvisningen av arkene, som #rrggbb. */
 export async function fargerIVisningen(dokument: Dokument, bilde: Provebilde): Promise<string[]> {
   const { grunnlag, maaler } = await grunnlagFor(dokument, bilde);
   const farger = new Set<number>();
   for (const ark of grunnlag.ombryting.ark) {
-    const flate = await tegnArk(ark, 2, grunnlag, maaler);
+    const flate = await tegnFlate(ark, 2, grunnlag, maaler);
     const piksler = flate.getContext('2d')?.getImageData(0, 0, flate.width, flate.height);
     for (const p of new Uint32Array(piksler?.data.buffer ?? [])) farger.add(p & 0xffffff);
   }

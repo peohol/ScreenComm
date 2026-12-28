@@ -25,6 +25,81 @@ export async function lagTestPdf(
   return new Uint8Array(Buffer.from(base64, 'base64'));
 }
 
+interface Testfil {
+  navn: string;
+  bytes: Uint8Array;
+}
+
+/** Lager Markdown-pakken, bildefilene og prompten i nettleseren. */
+export async function lagTestfiler(
+  page: Page,
+  dokument: Dokument,
+  bilde: Provebilde = 'rutenett',
+): Promise<{ markdown: Testfil; png: Testfil[]; prompt: string }> {
+  await page.goto('/');
+  return page.evaluate(
+    async ([benk, dokument, bilde]) =>
+      (await import(/* @vite-ignore */ benk)).filerAv(dokument, bilde),
+    [BENK, dokument, bilde] as const,
+  );
+}
+
+export interface LestPng {
+  bredde: number;
+  hoyde: number;
+  farger: Set<string>;
+  /** Typene deler filen består av, der metadata ville vært egne deler. */
+  deler: Set<string>;
+  piksel: (x: number, y: number) => string;
+}
+
+/** Pakker ut en PNG etter filformatet, uten nettleseren og uten koden som skrev den. */
+export function lesPng(fil: Uint8Array): LestPng {
+  const data = Buffer.from(fil);
+  const deler = new Set<string>();
+  const biter: Buffer[] = [];
+  let hode = data;
+  for (let i = 8; i < data.length; ) {
+    const lengde = data.readUInt32BE(i);
+    const type = data.toString('latin1', i + 4, i + 8);
+    const innhold = data.subarray(i + 8, i + 8 + lengde);
+    deler.add(type);
+    if (type === 'IHDR') hode = innhold;
+    if (type === 'IDAT') biter.push(innhold);
+    i += lengde + 12;
+  }
+  const [bredde, hoyde, dybde, fargetype] = [
+    hode.readUInt32BE(0),
+    hode.readUInt32BE(4),
+    hode[8],
+    hode[9],
+  ];
+  const kanaler = fargetype === 6 ? 4 : fargetype === 2 ? 3 : 0;
+  if (dybde !== 8 || !kanaler) throw new Error(`Ukjent PNG: ${dybde} biter, type ${fargetype}`);
+  const raa = inflateSync(Buffer.concat(biter));
+  const rad = bredde * kanaler;
+  const ut = Buffer.alloc(rad * hoyde);
+  for (let y = 0; y < hoyde; y++) {
+    const filter = raa[y * (rad + 1)];
+    for (let i = 0; i < rad; i++) {
+      const a = i >= kanaler ? (ut[y * rad + i - kanaler] as number) : 0;
+      const b = y > 0 ? (ut[(y - 1) * rad + i] as number) : 0;
+      const c = i >= kanaler && y > 0 ? (ut[(y - 1) * rad + i - kanaler] as number) : 0;
+      const [da, db, dc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+      const paeth = da <= db && da <= dc ? a : db <= dc ? b : c;
+      const gjett = [0, a, b, (a + b) >> 1, paeth][filter as number] as number;
+      ut[y * rad + i] = (raa[y * (rad + 1) + 1 + i] as number) + gjett;
+    }
+  }
+  const piksel = (x: number, y: number) => {
+    const i = y * rad + x * kanaler;
+    return `#${ut.toString('hex', i, i + 3)}`;
+  };
+  const farger = new Set<string>();
+  for (let y = 0; y < hoyde; y++) for (let x = 0; x < bredde; x++) farger.add(piksel(x, y));
+  return { bredde, hoyde, farger, deler, piksel };
+}
+
 /** Fargene som finnes i forhåndsvisningen. */
 export async function lesVisning(
   page: Page,
