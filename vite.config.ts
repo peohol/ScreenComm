@@ -33,4 +33,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), sikkerhetsregler()],
   build: { target: 'es2023' },
+  // Uten dette lastes siden på nytt når en test henter en modul appen ikke har brukt ennå.
+  optimizeDeps: { entries: ['index.html', 'src/*/*.ts', '!src/**/*.{test,nettleser}.ts'] },
 });

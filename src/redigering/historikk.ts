@@ -1,0 +1,66 @@
+import { closeHistory } from 'prosemirror-history';
+import {
+  type EditorState,
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from 'prosemirror-state';
+import type { Illustrasjon } from '../dokument/skjema';
+import { erIllustrasjon, illustrasjonI, skjema } from './skjema';
+
+/**
+ * Hvordan endringen havner i angrehistorikken. 'nytt' gir alltid et eget trinn. Med en nøkkel,
+ * for eksempel `tekst:<id>`, slås tett påfølgende endringer med samme nøkkel sammen, slik
+ * tastetrykk i vanlig tekst gjør.
+ */
+export type Angretrinn = 'nytt' | { samle: string };
+
+const nokkel = new PluginKey<string | null>('angretrinn');
+
+/** Husker nøkkelen til forrige endring, slik at neste vet om den hører til samme trinn. */
+export const angretrinn = new Plugin<string | null>({
+  key: nokkel,
+  state: {
+    init: () => null,
+    apply: (tr, forrige) => (tr.docChanged ? (tr.getMeta(nokkel) ?? null) : forrige),
+  },
+});
+
+export function finnIllustrasjon(
+  state: EditorState,
+  id: string,
+): { pos: number; illustrasjon: Illustrasjon } | null {
+  let funnet: { pos: number; illustrasjon: Illustrasjon } | null = null;
+  state.doc.forEach((node, pos) => {
+    if (erIllustrasjon(node) && illustrasjonI(node).id === id) {
+      funnet = { pos, illustrasjon: illustrasjonI(node) };
+    }
+  });
+  return funnet;
+}
+
+/**
+ * Bytter ut verdien til en illustrasjon. Hele noden erstattes, fordi angrehistorikken da kjenner
+ * igjen nabosteg og kan slå dem sammen. Returnerer null når ingenting ble endret.
+ */
+export function illustrasjonsendring(
+  state: EditorState,
+  id: string,
+  endre: (illustrasjon: Illustrasjon) => Illustrasjon,
+  trinn: Angretrinn,
+): Transaction | null {
+  const funnet = finnIllustrasjon(state, id);
+  if (!funnet) return null;
+  const { pos, illustrasjon } = funnet;
+  const data = endre(illustrasjon);
+  if (data === illustrasjon) return null;
+
+  const varValgt = state.selection instanceof NodeSelection && state.selection.from === pos;
+  const tr = state.tr.replaceWith(pos, pos + 1, skjema.node('illustrasjon', { data }));
+  if (varValgt) tr.setSelection(NodeSelection.create(tr.doc, pos));
+
+  const samle = trinn === 'nytt' ? null : trinn.samle;
+  if (samle === null || samle !== nokkel.getState(state)) closeHistory(tr);
+  return tr.setMeta(nokkel, samle);
+}

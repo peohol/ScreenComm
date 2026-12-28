@@ -18,6 +18,8 @@
     "kontroll": "npm run stil && npm run typer && npm test && npm run build"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "fontkit": "^3.1.1",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
@@ -37,6 +39,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

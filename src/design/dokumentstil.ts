@@ -72,6 +72,15 @@ export const tekststiler = {
     luftFor: 0,
     luftEtter: 4,
   },
+  bildetekst: {
+    familie: 'Schibsted Grotesk',
+    vekt: 500,
+    storrelse: 8,
+    linjehoyde: 1.5,
+    sperring: 0,
+    luftFor: 4,
+    luftEtter: 4,
+  },
   tekstboks: {
     familie: 'Schibsted Grotesk',
     vekt: 500,
@@ -91,6 +100,9 @@ export const tekststiler = {
     luftEtter: 0,
   },
 } satisfies Record<string, Tekststil>;
+
+/** Lister og kommentarer, i punkt. Luften mellom punktene erstatter tekststilens egen. */
+export const liste = { innrykk: 18, luftMellom: 3 } as const;
 
 /** A4 i millimeter, stående. Liggende bytter bredde og høyde. */
 export const ark = {

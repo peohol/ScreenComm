@@ -29,8 +29,8 @@ Statisk nettapp der brukeren limer inn skjermbilder, peker på detaljer, skriver
 
 ## Kommandoer
 
-- `npm run dev` starter appen. `npm run kontroll` kjører stil, typer, tester og bygg. `npm run e2e` prøver det ferdige bygget i nettleseren.
-- Underveis: kjør bare berørte tester, for eksempel `npx vitest run src/geometri`. Kjør alt én gang før PR.
+- `npm run dev` starter appen. `npm run kontroll` kjører stil, typer, tester og bygg. `npm run e2e` prøver moduler og det ferdige bygget i nettleseren.
+- Underveis: kjør bare berørte tester, for eksempel `npx vitest run src/geometri` eller `npx playwright test sideskift`. Kjør alt én gang før PR.
 - Regn ut forventede tall for hånd eller fra saken når du tester geometri, nummerering og sideinndeling. Ikke kopier dem fra koden.
 
 ## Vedlikehold av instruksene

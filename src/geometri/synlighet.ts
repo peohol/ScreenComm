@@ -22,7 +22,19 @@ export interface Synlighet {
   skjult: ReadonlyMap<string, Skjultarsak>;
 }
 
+const husket = new WeakMap<Illustrasjon, Synlighet>();
+
+/** Resultatet huskes så lenge illustrasjonen er uendret, også som samme objekt. */
 export function synlighet(illustrasjon: Illustrasjon): Synlighet {
+  let resultat = husket.get(illustrasjon);
+  if (!resultat) {
+    resultat = regnUt(illustrasjon);
+    husket.set(illustrasjon, resultat);
+  }
+  return resultat;
+}
+
+function regnUt(illustrasjon: Illustrasjon): Synlighet {
   const { beskjaering } = illustrasjon;
   const sladder = illustrasjon.objekter.filter((o) => o.type === 'sladd').map((o) => o.rekt);
   const skjult = new Map<string, Skjultarsak>();
