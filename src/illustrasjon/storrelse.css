@@ -15,6 +15,11 @@
   touch-action: none;
 }
 
+/* Bildet går helt ut til kanten av en smal skjerm. Håndtaket står da rett under hjørnet. */
+[data-smal] .storrelse {
+  translate: -70% 0;
+}
+
 .storrelse::before {
   content: "";
   box-sizing: border-box;

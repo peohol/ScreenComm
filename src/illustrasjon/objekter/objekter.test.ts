@@ -294,3 +294,66 @@ describe('tekstboks med peker', () => {
     expect(lesbarTekstfarge('#1F66E5')).toBe('#FFFFFF');
   });
 });
+
+describe('sladd', () => {
+  it('holder seg innenfor originalen', () => {
+    expect(
+      tegn('sladd', [
+        [1500, 800],
+        [1900, 1200],
+      ]),
+    ).toEqual({ id: 'ny', type: 'sladd', rekt: { x: 1500, y: 800, bredde: 100, hoyde: 100 } });
+    expect(
+      tegn('sladd', [
+        [1700, 100],
+        [1900, 300],
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe('forstørret utsnitt', () => {
+  const lag = (...punkter: [number, number][]) => {
+    const o = tegn('utsnitt', punkter);
+    if (o?.type !== 'utsnitt') throw new Error('Mangler utsnitt');
+    return o;
+  };
+  const { dra, flytt } = reglerFor(lag([100, 100], [300, 200]));
+
+  it('legges ved siden av detaljen, tre ganger så stort og innenfor bildet', () => {
+    const { kilde, maal } = lag([100, 100], [300, 200]);
+    expect(kilde).toEqual({ x: 100, y: 100, bredde: 200, hoyde: 100 });
+    // 14 punkt luft er 28 kildepiksler.
+    expect(maal).toMatchObject({ x: 328, bredde: 600, hoyde: 300 });
+    expect(maal.y).toBeGreaterThanOrEqual(0);
+  });
+
+  it('legges utenfor bildet når det ikke er plass uten å dekke detaljen', () => {
+    const { maal } = lag([100, 100], [1500, 800]);
+    expect(maal.y).toBeGreaterThanOrEqual(900);
+  });
+
+  it('beholder sideforholdet og detaljen når det skaleres, og flytter bare seg selv', () => {
+    const o = lag([100, 100], [300, 200]);
+    const { x, y } = o.maal;
+    // Dobbelt så bredt som nå: 1200 × 600.
+    const stort = dra(o, 'so', { x: x + 1200, y: y + 600 }, false, omgivelser);
+    expect(stort).toEqual({ ...o, maal: { x, y, bredde: 1200, hoyde: 600 } });
+    expect(flytt(o, 5, -5)).toEqual({ ...o, maal: { ...o.maal, x: x + 5, y: y - 5 } });
+  });
+
+  it('beholder forstørrelsen når detaljen endres', () => {
+    const o = lag([100, 100], [300, 200]);
+    const { x, y } = o.maal;
+    expect(dra(o, 'kilde-so', { x: 200, y: 300 }, false, omgivelser)).toEqual({
+      ...o,
+      kilde: { x: 100, y: 100, bredde: 100, hoyde: 200 },
+      maal: { x, y, bredde: 300, hoyde: 600 },
+    });
+    // Detaljen kan ikke dras ut av bildet.
+    expect(dra(o, 'kilde', { x: 0, y: 900 }, false, omgivelser)).toEqual({
+      ...o,
+      kilde: { x: 0, y: 800, bredde: 200, hoyde: 100 },
+    });
+  });
+});

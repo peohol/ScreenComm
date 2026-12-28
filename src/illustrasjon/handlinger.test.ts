@@ -7,6 +7,12 @@ import { Redaktor } from '../redigering/redaktor';
 import { testmaaler } from '../test/fonter';
 import { TESTBILDE, testdokument } from '../test/testdokument';
 import {
+  beskjaerer,
+  nullstillBeskjaering,
+  vekslBeskjaering,
+  velgKant,
+} from './beskjaering/handlinger';
+import {
   avbryt,
   avsluttSkriving,
   brukVerktoy,
@@ -26,6 +32,7 @@ import {
 } from './handlinger';
 import { finnVerktoy, GRUNNUTSEENDE } from './objekter/register';
 import { utseendeFor } from './standardvalg';
+import { settStorrelse, valgtStorrelse } from './storrelsevalg';
 import { aktivIllustrasjon, tegnetilstand, tegningAv, VELG, valgtObjekt } from './tilstand';
 
 function lag() {
@@ -260,5 +267,80 @@ describe('verktøy og avbryt', () => {
     await redaktor.settInnBilder([new Blob()]);
     expect(redaktor.tilstand.selection).toBeInstanceOf(NodeSelection);
     expect(tegning().verktoy).toBe('rektangel');
+  });
+});
+
+describe('sladd på et bilde som vises flere ganger', () => {
+  /** Sladden er lagret på `ill-1`, og gjelder også `ill-2`, som viser det samme bildet. */
+  const sladder = (r: Redaktor) =>
+    r.avledet.innhold.blokker.flatMap((b) =>
+      b.type === 'illustrasjon'
+        ? b.objekter.flatMap((o) => (o.type === 'sladd' ? [[b.id, o.rekt.x]] : []))
+        : [],
+    );
+
+  it('kan endres der den synes, og er fortsatt lagret ett sted', () => {
+    const { redaktor, gjor } = lag();
+    gjor(velgObjekt('ill-2', 'sladd'));
+    expect(sladder(redaktor)).toEqual([['ill-1', 100]]);
+    gjor(flytt(10, 0));
+    expect(sladder(redaktor)).toEqual([['ill-2', 110]]);
+    expect(valgtObjekt(redaktor.tilstand)?.objekt.id).toBe('sladd');
+    gjor(undo);
+    expect(sladder(redaktor)).toEqual([['ill-1', 100]]);
+  });
+
+  it('kan fjernes der den synes', () => {
+    const { redaktor, gjor } = lag();
+    gjor(velgObjekt('ill-2', 'sladd'), slett);
+    expect(sladder(redaktor)).toEqual([]);
+    gjor(undo);
+    expect(sladder(redaktor)).toEqual([['ill-1', 100]]);
+  });
+
+  it('blir der den er når noe annet endres', () => {
+    const { redaktor, gjor } = lag();
+    gjor(velgObjekt('ill-2', null), brukVerktoy('rektangel'));
+    expect(sladder(redaktor)).toEqual([['ill-1', 100]]);
+  });
+});
+
+describe('beskjæring og størrelse', () => {
+  it('justeres med piltastene, og kan angres uten å miste markeringer', () => {
+    const { redaktor, gjor, ill, ider } = lag();
+    gjor(velgObjekt('ill-1', null), vekslBeskjaering, velgKant('v'));
+    gjor(flytt(10, 0), flytt(10, 0), velgKant('n'), flytt(0, 5));
+    expect(ill().beskjaering).toEqual({ x: 20, y: 5, bredde: 1580, hoyde: 895 });
+    // Uten en valgt kant flyttes hele utsnittet, til kanten av bildet.
+    gjor(velgKant(null), flytt(-50, 0));
+    expect(ill().beskjaering).toEqual({ x: 0, y: 5, bredde: 1580, hoyde: 895 });
+    expect(ider()).toEqual(['pil', 'boks', 'sladd']);
+    gjor(undo, undo);
+    expect(ill().beskjaering).toEqual({ x: 20, y: 0, bredde: 1580, hoyde: 900 });
+    gjor(nullstillBeskjaering);
+    expect(ill().beskjaering).toEqual({ x: 0, y: 0, bredde: 1600, hoyde: 900 });
+    expect(gjor(nullstillBeskjaering)).toEqual([false]);
+    expect(beskjaerer(redaktor.tilstand)).toBe(true);
+  });
+
+  it('fjerner ikke bildet med Slett, og Esc avslutter', () => {
+    const { redaktor, gjor, ider } = lag();
+    gjor(velgObjekt('ill-1', null), vekslBeskjaering);
+    expect(gjor(slett)).toEqual([true]);
+    expect(ider()).toHaveLength(3);
+    gjor(avbryt);
+    expect(beskjaerer(redaktor.tilstand)).toBe(false);
+  });
+
+  it('endrer bredden på arket uten å røre bildet eller markeringene', () => {
+    const { redaktor, gjor, ill } = lag();
+    const for_ = ill();
+    gjor(velgObjekt('ill-1', null), settStorrelse(0.5));
+    expect(valgtStorrelse(redaktor.tilstand)).toBeCloseTo(0.5, 9);
+    expect({ ...ill(), visningsbredde: null }).toEqual(for_);
+    gjor(settStorrelse(5));
+    expect(valgtStorrelse(redaktor.tilstand)).toBeCloseTo(1, 9);
+    gjor(settStorrelse(null));
+    expect(ill()).toEqual(for_);
   });
 });

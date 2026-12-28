@@ -335,7 +335,6 @@ export function Tegneflate({
             </g>
           )}
         </svg>
-        {aktiv && !beskjaerer && children?.(sted)}
         {beskjaerer && <Beskjaeringslag {...{ resultat, markorradius, boks }} ill={vist} />}
         {kanter.map((h) => (
           <Haandtaksknapp
@@ -376,6 +375,7 @@ export function Tegneflate({
               )}
             </Objektlag>
           ))}
+        {aktiv && !beskjaerer && children?.(sted)}
       </div>
     </div>
   );

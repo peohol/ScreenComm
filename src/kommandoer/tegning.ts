@@ -16,7 +16,7 @@ import {
 import { VERKTOY } from '../illustrasjon/objekter/register';
 import { aktivIllustrasjon, tegningAv, VELG, valgtObjekt } from '../illustrasjon/tilstand';
 import type { Kommando } from './kommando';
-import type { Kontekstkilde } from './kontekst';
+import { iBildet, type Kontekstkilde } from './kontekst';
 
 const erAktivt = (id: string) => (state: EditorState) =>
   aktivIllustrasjon(state) !== null && tegningAv(state).verktoy === id;
@@ -135,10 +135,9 @@ export const tegnekommandoer: Record<string, Kommando> = Object.fromEntries(
 const { redigerTekst: rediger, leggTilPeker: nyPeker, fjernPeker: utenPeker } = objektkommandoer;
 const { dupliser: kopi, flyttForover: frem, flyttBakover: bak, slettObjekt } = objektkommandoer;
 
-/** Tegneflaten velger markeringen under pekeren før denne spørres. Menytasten gir hele figuren. */
+/** Tegneflaten velger markeringen under pekeren før denne spørres. */
 export const markeringskilde: Kontekstkilde = (mal, redaktor) => {
-  const iBildet = mal.matches('figure') || mal.closest('.tegneflate');
-  const valgt = iBildet && valgtObjekt(redaktor.tilstand);
+  const valgt = iBildet(mal) && valgtObjekt(redaktor.tilstand);
   if (!valgt || valgt.tegning.skriver) return null;
   return [
     ...(valgt.objekt.type === 'tekstboks' ? [[rediger, nyPeker, utenPeker]] : []),

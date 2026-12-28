@@ -225,19 +225,30 @@ export async function lesPdf(data: Uint8Array): Promise<LestSide[]> {
   return sider;
 }
 
-/** Legger et skjermbilde på utklippstavlen slik nettleseren gjør det, og limer inn. */
-export const limInnBilde = (page: Page, bredde: number, hoyde: number, farge = '#336699') =>
+/**
+ * Legger et skjermbilde på utklippstavlen slik nettleseren gjør det, og limer inn. Bildet er
+ * ensfarget, med eventuelle felt i andre farger.
+ */
+export const limInnBilde = (
+  page: Page,
+  bredde: number,
+  hoyde: number,
+  farge = '#336699',
+  felt: { farge: string; rekt: Rekt }[] = [],
+) =>
   page.evaluate(
-    async ([bredde, hoyde, farge]) => {
+    async ([bredde, hoyde, farge, felt]) => {
       const flate = new OffscreenCanvas(bredde, hoyde);
       const ctx = flate.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      ctx.fillStyle = farge;
-      ctx.fillRect(0, 0, bredde, hoyde);
+      for (const { farge: f, rekt } of [{ farge, rekt: { x: 0, y: 0, bredde, hoyde } }, ...felt]) {
+        ctx.fillStyle = f;
+        ctx.fillRect(rekt.x, rekt.y, rekt.bredde, rekt.hoyde);
+      }
       const data = new DataTransfer();
       data.items.add(new File([await flate.convertToBlob()], 'image.png', { type: 'image/png' }));
       document.activeElement?.dispatchEvent(
         new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
       );
     },
-    [bredde, hoyde, farge] as const,
+    [bredde, hoyde, farge, felt] as const,
   );

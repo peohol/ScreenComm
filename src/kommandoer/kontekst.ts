@@ -10,3 +10,7 @@ export type Kontekstkilde = (
   mal: Element,
   redaktor: Redaktor,
 ) => readonly (readonly Kommando[])[] | null;
+
+/** Om målet hører til et bilde, og ikke til kommentarene under det. Menytasten gir hele figuren. */
+export const iBildet = (mal: Element): boolean =>
+  mal.matches('figure') || mal.closest('.tegneflate') !== null;

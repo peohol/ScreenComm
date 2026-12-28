@@ -1,18 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
 import { lesPdf, limInnBilde } from '../src/test/nettleser';
-
-/** Drar fra målet til der boksen skal stå, i andeler av bildet som er valgt. */
-async function pek(page: Page, fra: [number, number], til: [number, number]) {
-  const flate = await page.locator('figure:has(.tegning[data-valgt]) .bildeflate').boundingBox();
-  if (!flate) throw new Error('Ingen valgt illustrasjon');
-  const punkt = ([x, y]: [number, number]) =>
-    [flate.x + x * flate.width, flate.y + y * flate.height] as const;
-  await page.mouse.move(...punkt(fra));
-  await page.mouse.down();
-  await page.mouse.move(...punkt(til), { steps: 4 });
-  await page.mouse.up();
-}
+import { pek } from './tegning';
 
 test('lim inn, pek, skriv og gå videre til neste skjermbilde, og finn alt igjen i PDF-en', async ({
   page,

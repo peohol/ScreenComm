@@ -5,6 +5,7 @@ import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { beskjaerer } from '../illustrasjon/beskjaering/handlinger';
 import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
+import { beskjaeringskilde } from '../kommandoer/beskjaering';
 import { kommandoer, snarveier } from '../kommandoer/register';
 import { markeringskilde } from '../kommandoer/tegning';
 import type { Okt } from '../lagring/okt';
@@ -47,7 +48,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
 }
 
 /** Det mest bestemte først. */
-const KILDER = [markeringskilde];
+const KILDER = [beskjaeringskilde, markeringskilde];
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
 
