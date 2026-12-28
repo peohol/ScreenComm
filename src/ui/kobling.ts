@@ -1,6 +1,9 @@
 import type { Okt } from '../lagring/okt';
 import type { Redaktor } from '../redigering/redaktor';
 
+/** Skrivefeltet utenfor arket som har fokus, for eksempel tittelen. */
+const aktivtFelt = () => document.activeElement?.closest('input, textarea') ?? null;
+
 /**
  * Kobler redigeringen til det åpne dokumentet, slik at det som skrives, blir lagret, og bytte av
  * dokument vises. Returnerer en funksjon som kobler fra igjen.
@@ -25,11 +28,14 @@ export function kobleOkt(okt: Okt, redaktor: Redaktor): () => void {
       vises = false;
       kjent = redaktor.avledet.innhold;
       const erBytte = dokument.id !== dokumentId;
+      const feltForBytte = dokumentId === null ? null : aktivtFelt();
       dokumentId = dokument.id;
       if (!erBytte) return;
       // Arkene må være tegnet før flaten er lang nok til å rulles.
       requestAnimationFrame(() => {
-        if (!document.querySelector(':popover-open:not(.verktoytips)'))
+        // Har brukeren alt begynt i et annet felt, ville det som skrives, havnet på arket.
+        const iAnnetFelt = aktivtFelt() !== null && aktivtFelt() !== feltForBytte;
+        if (!iAnnetFelt && !document.querySelector(':popover-open:not(.verktoytips)'))
           redaktor.visning?.dom.focus({ preventScroll: true });
         rullebeholder()?.scrollTo({ top: posisjon?.rulling ?? 0, behavior: 'instant' });
       });

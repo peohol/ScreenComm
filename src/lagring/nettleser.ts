@@ -53,3 +53,15 @@ export async function beOmVarigPlass(): Promise<void> {
     // Støttes ikke. Lagringen virker likevel.
   }
 }
+
+/**
+ * Får nettleseren til å telle opp brukt plass på nytt. Chromium kan ellers holde fast ved tallet
+ * fra før en sletting, og melde at lageret er fullt selv om plassen er frigitt.
+ */
+export async function tellPlassPaNytt(): Promise<void> {
+  try {
+    await navigator.storage.estimate();
+  } catch {
+    // Støttes ikke. Slettingen er gjort uansett.
+  }
+}
