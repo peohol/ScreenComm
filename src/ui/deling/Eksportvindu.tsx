@@ -4,6 +4,7 @@ import { Delingsfeil, type Delingsgrunnlag, klargjorForDeling } from '../../deli
 import { filnavn, visningstittel } from '../../dokument/tittel';
 import { Etterlastingsfeil } from '../etterlast';
 import { Ikon } from '../Ikon';
+import { Knapp } from '../Knapp';
 import { lastNed } from '../lastNed';
 import { Arkbilde } from './Arkbilde';
 import type { Delingskilde } from './Eksportknapp';
@@ -75,15 +76,7 @@ export function Eksportvindu({
       <header>
         <h2 id="eksport-tittel">Eksporter</h2>
         <p>{ark.length === 1 ? '1 side' : `${ark.length} sider`}</p>
-        <button
-          type="button"
-          className="knapp"
-          aria-label="Lukk"
-          title="Lukk"
-          onClick={() => vindu.current?.close()}
-        >
-          <Ikon navn="lukk" />
-        </button>
+        <Knapp navn="Lukk" ikon="lukk" vedKlikk={() => vindu.current?.close()} />
       </header>
       <section
         className="eksport-ark"

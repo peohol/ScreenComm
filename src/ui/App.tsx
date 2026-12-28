@@ -67,6 +67,7 @@ function Arbeid({
     if (!bilde) throw new Bildefeil('Et bilde i dokumentet mangler, så det kan ikke eksporteres.');
     return bilde.blob;
   };
+
   return (
     <>
       <header className="topp">
@@ -76,8 +77,8 @@ function Arbeid({
             {Object.values(kommandoer).map((k) => (
               <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
             ))}
+            <Eksportknapp dokument={() => okt.aktivt()} {...{ hentOriginal, maaler }} />
           </div>
-          <Eksportknapp dokument={() => okt.aktivt()} {...{ hentOriginal, maaler }} />
         </div>
         <Varsel okt={okt} handlinger={handlinger} />
       </header>
