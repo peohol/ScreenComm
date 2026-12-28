@@ -19,5 +19,6 @@
 
 /* Valgt tegnefarge er gul eller hvit: tynt omriss, så sporet synes på lys flate. */
 .ikon-lys-farge > svg {
-  filter: drop-shadow(0.5px 0.5px 0 var(--blekk-dempet)) drop-shadow(-0.5px -0.5px 0 var(--blekk-dempet));
+  filter: drop-shadow(0.5px 0.5px 0 var(--blekk-dempet))
+    drop-shadow(-0.5px -0.5px 0 var(--blekk-dempet));
 }

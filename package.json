@@ -1,0 +1,44 @@
+{
+  "name": "screencomm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typer": "tsc --noEmit",
+    "stil": "biome check",
+    "stil:rett": "biome check --write",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "kontroll": "npm run stil && npm run typer && npm test && npm run build"
+  },
+  "dependencies": {
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.14.0",
+    "prosemirror-view": "^1.46.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

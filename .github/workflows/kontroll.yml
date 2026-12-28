@@ -1,0 +1,75 @@
+name: Kontroll
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kontroll-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  omfang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      kode: ${{ steps.filter.outputs.kode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Finn ut om noe annet enn dokumentasjon er endret
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --name-only "$BASIS"...HEAD > endret.txt && ! grep -qvE '(\.md$|^docs/)' endret.txt; then
+            echo "kode=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "kode=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  kode:
+    needs: omfang
+    if: needs.omfang.outputs.kode == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run stil
+      - run: npm run typer
+      - run: npm test
+
+  nettleser:
+    needs: omfang
+    if: needs.omfang.outputs.kode == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  # Ett samlet svar, også når bare dokumentasjon er endret.
+  resultat:
+    name: Kontroll
+    if: always()
+    needs: [omfang, kode, nettleser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false"
