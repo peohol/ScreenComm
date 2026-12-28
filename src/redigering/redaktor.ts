@@ -19,6 +19,7 @@ import { angrevern } from './angrevern';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
 import { flyttIllustrasjon, unikeIder } from './flytting';
+import { fokusvern } from './fokusvern';
 import {
   type Angretrinn,
   angretrinn,
@@ -100,6 +101,7 @@ export class Redaktor {
         }),
       }),
       angrevern,
+      fokusvern,
       history(),
       angretrinn,
       plassholdere,
