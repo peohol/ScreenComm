@@ -59,7 +59,15 @@ export function App({ okt, klar }: { okt: Okt; klar: Promise<void> }) {
   const { visFeil } = handlinger;
   useEffect(() => {
     let aktiv = true;
-    start(okt, klar, visFeil).then((f) => aktiv && settFlate(f));
+    start(okt, klar, visFeil).then(
+      (f) => aktiv && settFlate(f),
+      // Kastes under tegningen, slik at feilgrensen viser hva som skjedde.
+      (feil) =>
+        aktiv &&
+        settFlate(() => {
+          throw feil;
+        }),
+    );
     return () => {
       aktiv = false;
     };

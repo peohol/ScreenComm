@@ -8,6 +8,10 @@ import { IkkeLagret, type Okt } from '../../lagring/okt';
 import { AnnenFane, Innsettingsfeil } from '../../redigering/innsettingsfeil';
 import { lastNed } from '../lastNed';
 
+/** Må stå der arbeidsfilen kan lastes ned, før brukeren gjør det. */
+export const OM_ARBEIDSFILEN =
+  'Arbeidsfilen inneholder originalbildene, også det som er sladdet eller skåret bort.';
+
 export const useOkt = (okt: Okt) => useSyncExternalStore(okt.lytt, okt.tilstand);
 
 /** Feil appen selv har skrevet for brukeren. Andre er tekniske og hører ikke hjemme på skjermen. */

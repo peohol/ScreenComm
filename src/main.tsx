@@ -6,6 +6,7 @@ import './design/ikoner/ikoner.css';
 import { Lager } from './lagring/lager';
 import { Okt } from './lagring/okt';
 import { App } from './ui/App';
+import { Feilgrense } from './ui/Feilgrense';
 
 const rot = document.getElementById('app');
 if (!rot) throw new Error('Fant ikke rotelementet');
@@ -18,6 +19,8 @@ const klar = okt.start();
 
 createRoot(rot).render(
   <StrictMode>
-    <App okt={okt} klar={klar} />
+    <Feilgrense okt={okt}>
+      <App okt={okt} klar={klar} />
+    </Feilgrense>
   </StrictMode>,
 );
