@@ -10,13 +10,14 @@ import { App } from './ui/App';
 const rot = document.getElementById('app');
 if (!rot) throw new Error('Fant ikke rotelementet');
 
+// Stedet i dokumentet huskes av økten.
+history.scrollRestoration = 'manual';
 const okt = new Okt(new Lager());
 okt.festTil(window);
-// Vent på dokumentet, så brukeren aldri begynner på et ark som blir byttet ut.
-await okt.start();
+const klar = okt.start();
 
 createRoot(rot).render(
   <StrictMode>
-    <App okt={okt} />
+    <App okt={okt} klar={klar} />
   </StrictMode>,
 );

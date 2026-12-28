@@ -37,7 +37,7 @@ export function Dokumentlinje({ okt, handlinger }: { okt: Okt; handlinger: Handl
       <input
         className="tittel"
         aria-label="Tittel"
-        placeholder="Uten navn"
+        placeholder="Uten tittel"
         maxLength={200}
         value={tittel}
         onChange={(hendelse) => okt.settTittel(hendelse.currentTarget.value)}

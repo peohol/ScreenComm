@@ -1,6 +1,7 @@
 import type { Dokument } from './skjema';
 
 const LENGST = 60;
+const UTEN_TITTEL = 'Uten tittel';
 
 /** Navnet dokumentet vises med: tittelen, ellers den første teksten i det. */
 export function visningstittel(dokument: Pick<Dokument, 'tittel' | 'blokker'>): string {
@@ -15,7 +16,7 @@ export function visningstittel(dokument: Pick<Dokument, 'tittel' | 'blokker'>): 
       .trim();
     if (linje) return linje.length > LENGST ? `${linje.slice(0, LENGST - 1).trimEnd()}…` : linje;
   }
-  return 'Uten navn';
+  return UTEN_TITTEL;
 }
 
 /** Gyldig filnavn på Windows, macOS og Linux. Norske tegn beholdes. */
@@ -27,5 +28,5 @@ export function filnavn(tittel: string, endelse: string): string {
     .slice(0, 100)
     .replace(/^[. ]+|[. …]+$/g, '');
   const reservert = /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(rent);
-  return `${rent && !reservert ? rent : 'Uten navn'}.${endelse}`;
+  return `${rent && !reservert ? rent : UTEN_TITTEL}.${endelse}`;
 }

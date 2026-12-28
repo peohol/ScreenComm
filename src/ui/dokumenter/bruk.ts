@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Dokumentfeil } from '../../dokument/les';
+import { Arbeidsfilfeil } from '../../lagring/arbeidsfil';
+import { Bildefeil } from '../../lagring/bildekilde';
+import { Lagringsfeil } from '../../lagring/feil';
 import type { Dokumentinfo } from '../../lagring/lager';
 import { IkkeLagret, type Okt } from '../../lagring/okt';
 import { lastNed } from '../lastNed';
 
 export const useOkt = (okt: Okt) => useSyncExternalStore(okt.lytt, okt.tilstand);
+
+/** Feil appen selv har skrevet for brukeren. Andre er tekniske og hører ikke hjemme på skjermen. */
+const brukermelding = (feil: unknown): string =>
+  [Lagringsfeil, Arbeidsfilfeil, Bildefeil, Dokumentfeil].some((type) => feil instanceof type)
+    ? (feil as Error).message
+    : 'Noe gikk galt. Prøv igjen.';
 
 type Valg = { forkast: boolean };
 
@@ -13,6 +23,8 @@ export interface Handlinger {
   /** Satt når et bytte ble stoppet fordi arbeidet ikke er lagret. Utfører byttet likevel. */
   forkast: (() => void) | null;
   lukk(): void;
+  /** Pilfunksjon som aldri byttes ut, så den kan gis videre til deler utenfor React. */
+  visFeil: (feil: unknown) => void;
   /** Sant når handlingen lyktes. */
   utfor(handling: (valg?: Valg) => Promise<unknown>): Promise<boolean>;
   lastNedArbeidsfil(): Promise<boolean>;
@@ -28,6 +40,8 @@ export function useHandlinger(okt: Okt): Handlinger {
     settStoppet(null);
   }, []);
 
+  const visFeil = useCallback((feil: unknown) => settMelding(brukermelding(feil)), []);
+
   const utfor = useCallback<Handlinger['utfor']>(
     async (handling) => {
       lukk();
@@ -39,12 +53,12 @@ export function useHandlinger(okt: Okt): Handlinger {
           settMelding('Dokumentet er ikke lagret. Last ned en arbeidsfil før du går videre.');
           settStoppet({ utfor: () => void utfor(() => handling({ forkast: true })) });
         } else {
-          settMelding(feil instanceof Error ? feil.message : 'Noe gikk galt. Prøv igjen.');
+          visFeil(feil);
         }
         return false;
       }
     },
-    [lukk],
+    [lukk, visFeil],
   );
 
   // Er dokumentet blitt lagret i mellomtiden, er det ikke lenger noe å forkaste.
@@ -59,12 +73,12 @@ export function useHandlinger(okt: Okt): Handlinger {
       lastNed(fil, navn);
       return true;
     } catch (feil) {
-      settMelding(feil instanceof Error ? feil.message : 'Arbeidsfilen kunne ikke lages.');
+      visFeil(feil);
       return false;
     }
-  }, [okt]);
+  }, [okt, visFeil]);
 
-  return { melding, forkast: stoppet?.utfor ?? null, lukk, utfor, lastNedArbeidsfil };
+  return { melding, forkast: stoppet?.utfor ?? null, lukk, visFeil, utfor, lastNedArbeidsfil };
 }
 
 /** Dokumentlisten holdes oppdatert så lenge `aktiv` er sann. Null til den er hentet. */

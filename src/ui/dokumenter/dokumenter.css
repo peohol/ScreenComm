@@ -26,16 +26,6 @@
     box-shadow: 0 0 0 2px var(--fokus-luft);
   }
 
-  & .knapp {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    inline-size: var(--knapp);
-    block-size: var(--knapp);
-    padding: 0;
-    border-radius: var(--hjorne-m);
-  }
-
   & .knapp[aria-expanded="true"] {
     background: var(--trykket);
   }
@@ -304,6 +294,11 @@
   .dokumentmeny {
     inset-inline: var(--luft-4);
     inline-size: auto;
+  }
+
+  .dokumentlinje .tittel {
+    flex: 1;
+    max-inline-size: none;
   }
 
   /* Ikonet sier nok når alt er i orden. Feil forklares i varselet. */

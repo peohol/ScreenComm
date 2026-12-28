@@ -28,6 +28,31 @@ utklipp ─► redigering ─► Dokument ─► synlighet ─► tegning ─►
 
 En del bruker bare delene som er nevnt, og `src/design`. Trenger to deler det samme, flyttes det nedover i tabellen.
 
+## Grensesnitt
+
+Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
+
+| Skal du … | Bruk |
+| --- | --- |
+| endre bilde, markeringer eller kommentarer | `Redaktor.endreIllustrasjon(id, endre, trinn)`. `'nytt'` er ett angretrinn, `{ samle }` slår sammen tastetrykk i samme felt. Et drag vises som visningstilstand og meldes inn én gang når det er ferdig |
+| endre tekst eller sette inn blokker | en ProseMirror-kommando gjennom `Redaktor.utfor` |
+| sette inn bilder | `Redaktor.settInnBilder(filer)`. Plassen holdes av mens bildet klargjøres, også når brukeren skriver videre |
+| lese dokumentet, numre eller arkene mens det redigeres | `Redaktor.avledet`, som alltid er oppdatert, og `Redaktor.lytt` |
+| legge til en handling | en fil i `src/kommandoer`, tatt med i `register.ts` |
+| legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
+| finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler |
+| dele noe | `klargjorForDeling`, og tegn elementene i `Ombryting.ark` eller `tegnIllustrasjon`. Bilder hentes bare fra `Delingsgrunnlag.bilde` |
+
+## Prøving
+
+| Fil | Kjøres | Til |
+| --- | --- | --- |
+| `src/**/*.test.ts` | `npm test`, uten nettleser | Regler, geometri, ombryting og redigering. Ombrytingen måler med de ekte fontene |
+| `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument |
+| `e2e/*.spec.ts` | `npm run e2e` | Brukerreiser i det ferdige bygget |
+
+`src/test/testdokument.ts` er felles testdokument. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
+
 ## Beslutninger
 
 **Ett dokument, ett skjema.** `src/dokument/skjema.ts` gir både typene og valideringen. Alt som leses inn, går gjennom `lesDokument`. Endres formatet, økes `FORMATVERSJON`, og `lesDokument` oppgraderer det gamle.
@@ -38,13 +63,17 @@ En del bruker bare delene som er nevnt, og `src/design`. Trenger to deler det sa
 
 **Numre lagres ikke.** `nummerer` regner dem ut fra rekkefølgen. Kommentarnumre løper gjennom hele dokumentet, så «kommentar 7» er entydig i en prompt.
 
-**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
+**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 
 **Samme tegning overalt.** Objekter omformes til enkle tegneelementer (bane, tekst, bilde). SVG på skjermen, PDF og PNG tegner de samme elementene.
 
-**Egen sideinndeling.** Ombrytingen måler tekst med de samme fontfilene som PDF-en bygger inn. Forhåndsvisning og PDF tegner nøyaktig det samme resultatet, og redigeringsflaten legger sideskiftene der ombrytingen sier. Nettleserens utskrift brukes ikke, fordi den ikke gir kontroll over sidebrudd, metadata eller hva som blir med.
+**Egen sideinndeling.** Ombrytingen måler tekst med de samme fontfilene som PDF-en bygger inn (fontkit), så resultatet er likt i alle nettlesere. Forhåndsvisning og PDF tegner nøyaktig det samme, og redigeringsflaten legger sideskiftene der ombrytingen sier. Stilarket i `dokumentcss.ts` lages derfor av de samme verdiene, og ligaturer er av overalt. Regelen for hvor en linje kan brytes, er målt i Chromium. Nettleserens utskrift brukes ikke, fordi den ikke gir kontroll over sidebrudd, metadata eller hva som blir med.
+
+**Bildet kan krympe litt.** Det gjør at overskriften over og kommentarene under kan stå på samme ark, men aldri til under 60 % av størrelsen det ellers ville hatt.
+
+**PDF med pdf-lib og fontkit.** `@cantoo/pdf-lib` er den vedlikeholdte utgaven av pdf-lib og trenger det vedlikeholdte `fontkit` for å bygge inn deler av en font. Vi skriver tekst, baner og bilder selv, fordi knipning, sperring og rå piksler da blir nøyaktig som i ombrytingen. Koden lastes først når brukeren eksporterer.
 
 **Bilder etter innhold.** En bildekilde har SHA-256 av filen som id. Samme skjermbilde lagres én gang, og en kilde kan aldri endres.
 
@@ -60,4 +89,11 @@ En del bruker bare delene som er nevnt, og `src/design`. Trenger to deler det sa
 
 ## Utrulling
 
-`npm run build` lager en ferdig, statisk app i `dist/` som kan ligge på en hvilken som helst sti. Sikkerhetsreglene (CSP) bygges inn i siden. `vercel.json` sørger for at bare endringer på `main` som påvirker appen, rulles ut hvis repoet kobles til Vercel. Slik kobling er ikke opprettet.
+`npm run build` lager en ferdig, statisk app i `dist/` som kan ligge på en hvilken som helst sti. Sikkerhetsreglene (CSP) bygges inn i siden.
+
+Appen ligger på <https://screencomm.vercel.app>. Vercel-prosjektet `screencomm` er koblet til repoet og publiserer det som slås sammen til `main`. `vercel.json` styrer omfanget:
+
+- Andre grener publiseres ikke, så PR-er får ingen automatisk forhåndsvisning. Lag en for hånd bare når et menneske må vurdere utseendet før sammenslåing.
+- Bygget hoppes over når ingen filer appen bygges av, er endret siden forrige publisering. Får bygget en ny kilde utenfor listen i `ignoreCommand`, må listen utvides.
+
+Kontroller at publiseringen lyktes etter sammenslåing av en endring i appen. En feil som er publisert, rettes ved å tilbakeføre endringen på `main`.

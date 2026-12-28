@@ -164,7 +164,7 @@ function Dokumentliste({ okt, handlinger, lukk, slett, ikkePlassTil }: Listeegen
                     className="tekstknapp"
                     onClick={() => void handlinger.utfor(() => okt.gjenopprett(d.id))}
                   >
-                    Angre
+                    Gjenopprett
                   </button>
                 </>
               ) : d.id === ikkePlassTil ? (

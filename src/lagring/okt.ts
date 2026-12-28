@@ -8,12 +8,9 @@ import { type Lagringsarsak, Lagringsfeil, somLagringsfeil } from './feil';
 import type { Lager, Lagret } from './lager';
 import { beOmVarigPlass, lesSist, type Posisjon, skrivSist } from './nettleser';
 
-/** Det redigeringen eier. Resten av dokumentet eies av økten. */
-export type Innhold = Pick<Dokument, 'retning' | 'blokker'>;
-
 export interface Redigering {
-  /** Kalles bare når innholdet faktisk trengs, ikke for hver endring. */
-  les(): Innhold;
+  /** Kalles bare når innholdet faktisk trengs. Id, tittel, revisjon og tider eier økten. */
+  les(): Pick<Dokument, 'retning' | 'blokker'>;
   /** Viser et annet dokument og nullstiller angrehistorikken. */
   vis(dokument: Dokument, posisjon: Posisjon | null): void;
   posisjon?(): Posisjon;
@@ -63,6 +60,8 @@ export class Okt {
   private dokument = nyttDokument();
   private bilder = new Map<string, Bildekilde>();
   private adresser = new Map<string, string>();
+  /** Bilder som er limt inn, men ikke er kommet på arket ennå. */
+  private readonly klargjores = new Set<Promise<unknown>>();
   private redigering: Redigering | null = null;
   /** Øker for hver endring. Alt er lagret når den er lik `lagretEndring`. */
   private endring = 0;
@@ -152,7 +151,9 @@ export class Okt {
 
   /** Bildet blir liggende til dokumentet lukkes, slik at angrehistorikken alltid finner det. */
   async leggTilBilde(fil: Blob): Promise<Bildekilde> {
-    const kilde = await this.lagBilde(fil);
+    const arbeid = this.lagBilde(fil);
+    this.klargjores.add(arbeid);
+    const kilde = await arbeid.finally(() => this.klargjores.delete(arbeid));
     const finnes = this.bilder.get(kilde.id);
     if (!finnes) this.bilder.set(kilde.id, kilde);
     return finnes ?? kilde;
@@ -182,6 +183,15 @@ export class Okt {
 
   get altErLagret(): boolean {
     return this.endring === this.lagretEndring;
+  }
+
+  /** Et bilde som nettopp er limt inn, skal med i dokumentet det ble limt inn i. */
+  private async ventPaBilder(): Promise<void> {
+    while (this.klargjores.size > 0) {
+      await Promise.allSettled(this.klargjores);
+      // Redigeringen setter inn bildet, og begynner eventuelt på det neste, rett etterpå.
+      await new Promise((ja) => setTimeout(ja));
+    }
   }
 
   private planlegg(om: number): void {
@@ -272,6 +282,7 @@ export class Okt {
       if (iPapirkurv !== this.bilde.iPapirkurv) this.oppdater({ iPapirkurv });
       if (info.revisjon <= this.dokument.revisjon) return;
       const lagret = await this.lager.hent(id);
+      await this.ventPaBilder();
       if (!lagret || bytte !== this.bytte || this.pagaende) return;
       if (!this.altErLagret) this.lagringFeilet(new Lagringsfeil('konflikt'));
       else if (lagret.dokument.revisjon > this.dokument.revisjon) {
@@ -369,7 +380,9 @@ export class Okt {
     const bytte = this.bytte;
     const neste = await hent();
     // Lagres etter hentingen, så det brukeren rakk å skrive imens, også er med.
-    while (!valg.forkast && !this.altErLagret) {
+    while (!valg.forkast) {
+      await this.ventPaBilder();
+      if (this.altErLagret) break;
       if (await this.lagreNa()) continue;
       if (bytte !== this.bytte) return false;
       throw new IkkeLagret();
@@ -457,7 +470,7 @@ export class Okt {
     };
     const forLukking = (hendelse: BeforeUnloadEvent) => {
       this.huskSist();
-      if (this.altErLagret) return;
+      if (this.altErLagret && this.klargjores.size === 0) return;
       void this.lagreNa();
       hendelse.preventDefault();
     };

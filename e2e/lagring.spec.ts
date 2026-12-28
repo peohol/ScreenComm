@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
+import { limInnBilde } from '../src/test/nettleser';
 
 const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
@@ -106,6 +107,107 @@ test('lagrer av seg selv og åpner samme dokument ved retur', async ({ page, con
   await expect(tittel(ny)).toHaveValue('Innlogging på mobil');
 });
 
+const bilder = (side: Page) => side.locator('.tegning image');
+/** Fargen i bildet som vises, lest fra selve bildefilen. */
+const farge = (side: Page) =>
+  bilder(side).evaluate(async (bilde) => {
+    const blob = await (await fetch(bilde.getAttribute('href') ?? '')).blob();
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D;
+    ctx.drawImage(await createImageBitmap(blob), 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  });
+const arket = (side: Page) => side.locator('.dokument');
+const nytt = async (side: Page) => {
+  await apneMeny(side);
+  await side.getByRole('button', { name: 'Nytt dokument' }).click();
+  await expect(arket(side)).toHaveText('');
+  await expect(arket(side)).toBeFocused();
+};
+const apne = async (side: Page, navn: string) => {
+  await apneMeny(side);
+  await side
+    .getByRole('list', { name: 'Lagrede dokumenter' })
+    .getByRole('button', { name: navn })
+    .first()
+    .click();
+};
+
+test('tekst og innlimt bilde er på plass etter ny lasting, og skrivingen fortsetter der den slapp', async ({
+  page,
+}) => {
+  await expect(arket(page)).toBeFocused();
+  await page.keyboard.type('Knappen er for liten');
+  await limInnBilde(page, 400, 300, '#ff0000');
+  await expect(bilder(page)).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Gjør den ');
+  await lagret(page);
+
+  await page.reload();
+  await expect(arket(page)).toBeFocused();
+  expect(await farge(page)).toEqual([255, 0, 0]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(arket(page)).toContainText('Knappen er for liten');
+  await expect(bilder(page)).toHaveCount(1);
+  await page.keyboard.type('større');
+  await expect(arket(page)).toContainText('Gjør den større');
+});
+
+test('bytte av dokument gir riktig bilde og tom angrehistorikk', async ({ page }) => {
+  await expect(arket(page)).toBeFocused();
+  await page.keyboard.type('Rødt');
+  await limInnBilde(page, 400, 300, '#ff0000');
+  await expect(bilder(page)).toHaveCount(1);
+  await nytt(page);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(arket(page)).toHaveText('');
+  await page.keyboard.type('Blått');
+  await limInnBilde(page, 400, 300, '#0000ff');
+  await expect(bilder(page)).toHaveCount(1);
+
+  await apne(page, 'Rødt');
+  await expect(arket(page)).toContainText('Rødt');
+  expect(await farge(page)).toEqual([255, 0, 0]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(arket(page)).toContainText('Rødt');
+  await apne(page, 'Blått');
+  await expect(arket(page)).toContainText('Blått');
+  expect(await farge(page)).toEqual([0, 0, 255]);
+});
+
+test('et bilde som klargjøres når dokumentet byttes, havner i dokumentet det ble limt inn i', async ({
+  page,
+}) => {
+  await expect(arket(page)).toBeFocused();
+  await page.keyboard.type('Treg');
+  await page.evaluate(() => {
+    const les = window.createImageBitmap;
+    window.createImageBitmap = (async (bilde: Blob) => {
+      await new Promise((ja) => setTimeout(ja, 700));
+      return les(bilde);
+    }) as typeof window.createImageBitmap;
+  });
+  await limInnBilde(page, 400, 300, '#ff0000');
+  await nytt(page);
+  await expect(bilder(page)).toHaveCount(0);
+  await page.keyboard.type('Neste');
+  await lagret(page);
+  await expect(bilder(page)).toHaveCount(0);
+  await apne(page, 'Treg');
+  await expect(bilder(page)).toHaveCount(1);
+  expect(await farge(page)).toEqual([255, 0, 0]);
+});
+
+test('markøren alene lagrer ingenting', async ({ page }) => {
+  await expect(arket(page)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await arket(page).click();
+  await apneMeny(page);
+  await expect(page.getByText('Dokumentene ligger bare i denne nettleseren')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Lagrede dokumenter' })).toHaveCount(0);
+});
+
 test('arbeidsfilen gir alt tilbake i en tom profil', async ({ page, browser }) => {
   const { fil, dokument, bildeId } = arbeidsfil('Blåbær: øvelse', liten, LITE);
   await importer(page, fil);
@@ -174,7 +276,7 @@ test('sletting kan angres, og papirkurven kan tømmes', async ({ page }) => {
   await apneMeny(page);
   await page.getByRole('button', { name: 'Slett «Til kurven»' }).click();
   await expect(tittel(page)).toHaveValue('');
-  await page.getByRole('button', { name: 'Angre' }).click();
+  await page.getByRole('button', { name: 'Gjenopprett' }).click();
   await page.getByRole('button', { name: 'Slett «Til kurven»' }).click();
   await page.keyboard.press('Escape');
   await apneMeny(page);
@@ -252,7 +354,7 @@ test('full kvote: sletting for godt gir plass til det åpne dokumentet', async (
 
   await apneMeny(side);
   await side.getByRole('button', { name: 'Slett «Nummer 1»' }).click();
-  const iKurven = side.getByRole('button', { name: 'Angre' });
+  const iKurven = side.getByRole('button', { name: 'Gjenopprett' });
   const forGodt = side.getByRole('button', { name: 'Slett for godt' });
   await expect(iKurven.or(forGodt)).toBeVisible();
   if (await iKurven.isVisible()) {
