@@ -121,7 +121,6 @@ export class Okt {
 
   /** Meldes for hver endring. Selve lagringen venter på en liten pause. */
   endret(): void {
-    (globalThis as any).logg?.('endret', new Error().stack);
     this.endring += 1;
     // En konflikt må avgjøres av brukeren. Til da endrer verken status eller lager seg.
     if (this.har('konflikt')) return;
@@ -255,7 +254,6 @@ export class Okt {
 
   /** Når brukeren selv ber om det: prøver oppstarten på nytt, eller lagrer uansett årsak til feilen. */
   async provIgjen(): Promise<void> {
-    (globalThis as any).logg?.('provIgjen', this.oppstartFeilet, this.endring, this.dokument.revisjon, this.bytte);
     if (this.oppstartFeilet && this.erUrort) {
       await this.apneSiste(this.bytte);
       return;
@@ -357,7 +355,6 @@ export class Okt {
       const sist = lesSist();
       const id = sist?.id ?? (await this.lager.liste()).find((d) => !d.slettet)?.id;
       const info = id && (await this.lager.info(id));
-      (globalThis as any).logg?.('apneSiste', JSON.stringify(sist), JSON.stringify(info), bytte, this.bytte);
       if (bytte !== this.bytte) return;
       if (info && !info.slettet) await this.apne(info.id);
       else if (this.oppstartFeilet && this.erUrort) {
@@ -373,7 +370,6 @@ export class Okt {
   }
 
   private oppstartenFeilet(feil: Lagringsfeil): void {
-    (globalThis as any).logg?.('oppstartenFeilet', feil.arsak, String(feil.cause));
     // Et sent svar skal ikke endre statusen til noe brukeren har begynt på i mellomtiden.
     if (!this.erUrort) return;
     this.oppstartFeilet = true;
@@ -424,7 +420,6 @@ export class Okt {
 
   /** Alt skjer i ett, uten venting, slik at ingen endring kan havne i feil dokument. */
   private settInn({ dokument, bilder }: Lagret, posisjon: Posisjon | null): void {
-    (globalThis as any).logg?.('settInn', dokument.id, dokument.tittel);
     clearTimeout(this.klokke);
     this.klokke = undefined;
     this.feilPaRad = 0;
