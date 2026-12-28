@@ -73,6 +73,35 @@ for (const { zoom, tetthet } of [
   });
 }
 
+test('hele kanten kan dras, og et feiltrykk gir ikke et bittelite utsnitt', async ({ page }) => {
+  await apne(page, 'velg');
+  await startBeskjaering(page);
+  const beskjaering = async () => (await bildet(page)).beskjaering;
+
+  // Midt mellom håndtakene på venstre kant. Bare den kanten flyttes.
+  await dra(page, [
+    [3, 270],
+    [320, 270],
+  ]);
+  const etter = await beskjaering();
+  expect(Math.abs(etter.x - 317)).toBeLessThan(5);
+  expect(etter).toEqual({ x: etter.x, y: 0, bredde: 1600 - etter.x, hoyde: 900 });
+
+  // Utenfor utsnittet tegnes et nytt, men ikke når draget bare er en strek.
+  await dra(page, [
+    [100, 300],
+    [250, 305],
+  ]);
+  expect(await beskjaering()).toEqual(etter);
+  await dra(page, [
+    [50, 100],
+    [250, 500],
+  ]);
+  const nytt = await beskjaering();
+  expect(Math.abs(nytt.x - 50)).toBeLessThan(5);
+  expect(Math.abs(nytt.hoyde - 400)).toBeLessThan(6);
+});
+
 test('viser hva som faller utenfor før beskjæringen er ferdig, og kan avbrytes', async ({
   page,
 }) => {

@@ -19,7 +19,7 @@ import { erSynlig, type Synlighet, synlighet } from '../geometri/synlighet';
 import { tegnIllustrasjon } from '../gjengivelse/tegnillustrasjon';
 import type { Redaktor } from '../redigering/redaktor';
 import { Beskjaeringslag, Beskjaeringstegning } from './beskjaering/Beskjaeringslag';
-import { beskjaer, flytterUtsnittet } from './beskjaering/gest';
+import { beskjaer, flytterUtsnittet, kantVed } from './beskjaering/gest';
 import { velgKant } from './beskjaering/handlinger';
 import { medStedIRo, useFokusTilDokumentet } from './fokus';
 import { draHaandtak, flyttObjekt, type Gest, tegn } from './gest';
@@ -119,10 +119,11 @@ export function Tegneflate({
     // Hundredels piksler er mer enn nøyaktig nok, og holder arbeidsfilen liten.
     return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
   };
+  const treffmargin = (pekertype: string) => forPeker(TREFFMARGIN, pekertype) / tilSkjerm().skala;
   const treffer = (o: Markering, p: Punkt, margin: number) =>
     reglerFor(o).treffer(o, p, o.type === 'kommentar' ? margin + markorradius : margin);
   const treff = (p: Punkt, pekertype: string): Markering | null => {
-    const margin = forPeker(TREFFMARGIN, pekertype) / tilSkjerm().skala;
+    const margin = treffmargin(pekertype);
     const ovenfra = [
       ...synlige.filter((o) => o.type === 'sladd'),
       ...synlige.filter((o) => o.type !== 'sladd'),
@@ -187,8 +188,10 @@ export function Tegneflate({
   const velgGest = (e: PointerEvent, p: Punkt): Gest | null => {
     const id = e.target instanceof Element && e.target.closest('[data-haandtak]');
     if (beskjaerer) {
-      const kant = id && kanter.find((h) => h.id === id.getAttribute('data-haandtak'));
-      return beskjaer(redaktor, data, kant || null, p);
+      const margin = treffmargin(e.pointerType);
+      const haandtak = id && kanter.find((h) => h.id === id.getAttribute('data-haandtak'));
+      const kant = haandtak || kantVed(data.beskjaering, p, margin);
+      return beskjaer(redaktor, data, kant, p, margin);
     }
     const haandtak =
       id &&
@@ -247,8 +250,10 @@ export function Tegneflate({
     if (!d) {
       if (e.pointerType === 'mouse') {
         const p = kildepunkt(e);
+        const kant = beskjaerer ? kantVed(data.beskjaering, p, treffmargin('mouse')) : null;
         const flytter = beskjaerer ? flytterUtsnittet(data, p) : griper(treff(p, 'mouse'));
-        e.currentTarget.style.cursor = flytter ? 'move' : verktoy || beskjaerer ? 'crosshair' : '';
+        e.currentTarget.style.cursor =
+          kant?.peker ?? (flytter ? 'move' : verktoy || beskjaerer ? 'crosshair' : '');
       }
       return;
     }

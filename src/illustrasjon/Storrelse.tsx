@@ -93,7 +93,7 @@ export function Storrelseshaandtak({
         data-egne-hendelser=""
         aria-label={`${HANDLING}, nå ${prosent} av bredden`}
         data-tips={HANDLING}
-        style={hjorne}
+        style={{ left: hjorne.left, '--bunn': hjorne.top } as CSSProperties}
         onPointerDown={vedNed}
         onPointerMove={vedFlytt}
         onPointerUp={() => slutt(true)}
