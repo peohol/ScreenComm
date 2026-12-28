@@ -55,15 +55,21 @@ export class Listeserialisator extends DOMSerializer {
     mal?: HTMLElement | DocumentFragment,
   ) {
     const ut = super.serializeFragment(fragment, valg, mal);
-    if (!mal) samleLister(ut);
+    if (!mal) samleLister(ut, numreI(fragment));
     return ut;
   }
 }
 
-function samleLister(rot: HTMLElement | DocumentFragment) {
+/** Numrene punktene har når utsnittet står for seg selv. */
+const numreI = (utsnitt: Fragment) =>
+  utsnitt.firstChild?.isBlock
+    ? listenumre(tilInnhold(skjema.node('doc', null, utsnitt)).blokker)
+    : new Map<number, number>();
+
+function samleLister(rot: HTMLElement | DocumentFragment, numre: ReturnType<typeof listenumre>) {
   /** De åpne listene, ytterst først. */
   let apne: HTMLElement[] = [];
-  for (const punkt of [...rot.children]) {
+  for (const [i, punkt] of [...rot.children].entries()) {
     const { liste, niva = '0' } = (punkt as HTMLElement).dataset;
     if (!liste) {
       apne = [];
@@ -75,6 +81,9 @@ function samleLister(rot: HTMLElement | DocumentFragment) {
     if (apne.length === dybde && apne.at(-1)?.tagName !== tagg) apne.pop();
     while (apne.length < dybde) {
       const ny = punkt.ownerDocument.createElement(tagg);
+      const nummer = numre.get(i) ?? 1;
+      // Listen fortsetter etter et bilde eller sideskift.
+      if (nummer > 1 && apne.length === dybde - 1) ny.setAttribute('start', `${nummer}`);
       const ytre = apne.at(-1);
       if (ytre) ytre.append(ny);
       else punkt.before(ny);
@@ -92,7 +101,7 @@ function somTekst({ content }: Slice): string {
   if (!content.firstChild?.isBlock || content.childCount === 1) {
     return content.textBetween(0, content.size, '\n\n');
   }
-  const numre = listenumre(tilInnhold(skjema.node('doc', null, content)).blokker);
+  const numre = numreI(content);
   let ut = '';
   let forrige = false;
   content.forEach((node, _pos, i) => {

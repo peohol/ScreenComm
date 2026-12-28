@@ -225,6 +225,51 @@ test.describe('skrivebord', () => {
       expect(await kode()).toBe(foer);
     });
 
+    test('en kopiert nummerert liste teller videre forbi et bilde', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.keyboard.type('1. En');
+      await limInnBilde(page, 300, 150);
+      await expect(page.locator('.tegning')).toHaveCount(1);
+      await page.keyboard.type('To');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.press('Control+c');
+      const html = await page.evaluate(async () => {
+        const [del] = await navigator.clipboard.read();
+        return (await del?.getType('text/html'))?.text() ?? '';
+      });
+      expect(html).toMatch(/<ol[^>]*><li[^>]*>En<\/li><\/ol>.*<ol start="2"><li[^>]*>To/s);
+    });
+
+    test('innliming fra menyen havner aldri i et annet utvalg', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.evaluate(() => {
+        const les = navigator.clipboard.read.bind(navigator.clipboard);
+        navigator.clipboard.read = async () => {
+          await new Promise((klar) => Object.assign(window, { slipp: klar }));
+          return les();
+        };
+        return navigator.clipboard.writeText('LIMT');
+      });
+      const limInnFraMeny = async () => {
+        await page.keyboard.press('Shift+Control+ArrowLeft');
+        await page.keyboard.press('Shift+F10');
+        await valg(page, 'Lim inn').click();
+      };
+      const slipp = () => page.evaluate(() => (window as unknown as { slipp(): void }).slipp());
+
+      await page.keyboard.type('En to');
+      await limInnFraMeny();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.type('!');
+      await slipp();
+      await expect(page.getByText('Ikke limt inn')).toBeVisible();
+      expect(await innhold(page)).toEqual(['En to!']);
+
+      await limInnFraMeny();
+      await slipp();
+      await expect(dokument(page)).toContainText('LIMT');
+    });
+
     test('en kopiert liste er en ekte liste for andre programmer', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.keyboard.type('- En');

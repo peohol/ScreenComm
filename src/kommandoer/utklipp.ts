@@ -23,6 +23,7 @@ const medNettleseren =
 /** Henter utklippstavlen og sender den gjennom samme innliming som Ctrl+V. */
 async function limInn(visning: EditorView) {
   const data = new DataTransfer();
+  const { doc, selection } = visning.state;
   try {
     for (const del of await navigator.clipboard.read()) {
       for (const type of del.types) {
@@ -36,6 +37,11 @@ async function limInn(visning: EditorView) {
     }
   } catch {
     beskjed.vis(`Nettleseren ga ikke tilgang til utklippstavlen. Bruk ${visSnarvei('Mod-v')}.`);
+    return;
+  }
+  // Tilgangen kan ta tid. Innholdet skal aldri havne et annet sted enn der brukeren ba om det.
+  if (visning.state.doc !== doc || !visning.state.selection.eq(selection)) {
+    beskjed.vis('Ikke limt inn, fordi markøren eller dokumentet ble endret. Prøv igjen.');
     return;
   }
   visning.focus();
