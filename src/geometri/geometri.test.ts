@@ -3,8 +3,9 @@ import { nyIllustrasjon } from '../dokument/lag';
 import type { Illustrasjon, Objekt, ObjektAv, Rekt } from '../dokument/skjema';
 import { kjede, plasser, punktFra, punktTil, zoomRundt } from './avbildning';
 import { pekerstart, pilform } from './former';
+import { synligeIllustrasjoner, synligInnhold } from './innhold';
 import { illustrasjonsplass } from './plass';
-import { klippeflate, synlighet } from './synlighet';
+import { klippeflate, type Synlighet } from './synlighet';
 
 // Forventede tall er regnet ut for hånd fra kravene i sak #1, ikke hentet fra koden.
 
@@ -15,6 +16,8 @@ const rekt = (x: number, y: number, bredde: number, hoyde: number): Rekt => ({
   hoyde,
 });
 const naer = (x: number, y: number) => ({ x: expect.closeTo(x, 6), y: expect.closeTo(y, 6) });
+/** Synligheten i et dokument med bare denne illustrasjonen. */
+const alene = (ill: Illustrasjon) => synligeIllustrasjoner([ill]).get(ill.id) as Synlighet;
 const HELE = rekt(0, 0, 1600, 900);
 const A4 = { bredde: 481, hoyde: 700 };
 
@@ -131,7 +134,7 @@ describe('beskjæring', () => {
       ],
     });
     const kopi = structuredClone(ill);
-    const { synlig, skjult } = synlighet(ill);
+    const { synlig, skjult } = alene(ill);
     expect(synlig.objekter).toEqual([]);
     expect(synlig.kommentarer.map((k) => k.id)).toEqual(['k2']);
     expect([...skjult]).toEqual([
@@ -144,7 +147,7 @@ describe('beskjæring', () => {
   it('skiller tilsiktet utvendig boks fra boks med bortskåret mål', () => {
     const utvendig = tekstboks({ rekt: rekt(-300, 0, 100, 60) });
     const peker = { id: 'p', maal: { x: 10, y: 10 } };
-    const synlige = (o: Objekt) => synlighet(bilde({ beskjaering, objekter: [o] })).synlig.objekter;
+    const synlige = (o: Objekt) => alene(bilde({ beskjaering, objekter: [o] })).synlig.objekter;
     expect(synlige(utvendig)).toHaveLength(1);
     expect(synlige({ ...utvendig, pekere: [peker] })).toHaveLength(0);
     expect(synlige(tekstboks())).toHaveLength(0);
@@ -163,21 +166,21 @@ describe('beskjæring', () => {
       fyll: null,
       rekt: rekt(1400, 1, 199, 60),
     };
-    const hel = synlighet(bilde({ objekter: [ramme] })).synlig;
+    const hel = alene(bilde({ objekter: [ramme] })).synlig;
     expect(illustrasjonsplass(hel, A4).ramme).toEqual(rekt(0, -1, 1601, 901));
 
     const nede = bilde({ beskjaering: rekt(0, 300, 800, 500), objekter: [ramme] });
-    expect(synlighet(nede).synlig.objekter).toEqual([]);
+    expect(alene(nede).synlig.objekter).toEqual([]);
 
     // Skjæres den på midten, stopper den ved kanten i stedet for å utvide illustrasjonen.
-    const midt = synlighet(bilde({ beskjaering: rekt(0, 0, 1500, 900), objekter: [ramme] })).synlig;
+    const midt = alene(bilde({ beskjaering: rekt(0, 0, 1500, 900), objekter: [ramme] })).synlig;
     expect(midt.objekter).toHaveLength(1);
     expect(illustrasjonsplass(midt, A4).ramme).toEqual(rekt(0, -1, 1500, 901));
   });
 
   it('viser en pil utenfra hel så lenge målet er synlig', () => {
     const pil = linje(1900, 1000);
-    const { synlig } = synlighet(bilde({ beskjaering, objekter: [pil] }));
+    const { synlig } = alene(bilde({ beskjaering, objekter: [pil] }));
     expect(synlig.objekter).toEqual([pil]);
     expect(klippeflate(pil, beskjaering)).toBeNull();
   });
@@ -190,7 +193,7 @@ describe('beskjæring', () => {
       [950, 50],
       [1000, 50],
     ]);
-    const { synlig, skjult } = synlighet(
+    const { synlig, skjult } = alene(
       bilde({ beskjaering: rekt(0, 0, 800, 900), objekter: [strek] }),
     );
     // Halve strekbredden (1) følger med, så streken er hel helt ut til kanten.
@@ -217,7 +220,7 @@ describe('beskjæring', () => {
       ramme: { farge: '#000000', tykkelse: 2 },
       forbindelse: true,
     };
-    const [synlig] = synlighet(bilde({ beskjaering, objekter: [utsnitt] })).synlig.objekter;
+    const [synlig] = alene(bilde({ beskjaering, objekter: [utsnitt] })).synlig.objekter;
     expect(synlig).toMatchObject({
       kilde: rekt(200, 200, 100, 100),
       maal: rekt(2400, 0, 400, 400),
@@ -235,7 +238,7 @@ describe('sladding', () => {
       [180, 50],
       [300, 50],
     ]);
-    const deler = synlighet(bilde({ objekter: [strek, sladd] })).synlig.objekter.filter(
+    const deler = alene(bilde({ objekter: [strek, sladd] })).synlig.objekter.filter(
       (o) => o.type === 'frihand',
     );
     // Strekbredde 2 gir én piksel margin rundt sladden.
@@ -253,7 +256,7 @@ describe('sladding', () => {
       [50, 150],
       [50, -50],
     ]);
-    const { synlig, skjult } = synlighet(bilde({ objekter: [sirkel, sladd] }));
+    const { synlig, skjult } = alene(bilde({ objekter: [sirkel, sladd] }));
     expect(synlig.objekter[0]).toBe(sirkel);
     expect(skjult.size).toBe(0);
   });
@@ -269,17 +272,45 @@ describe('sladding', () => {
       ramme: { farge: '#000000', tykkelse: 2 },
       forbindelse: false,
     };
-    const { synlig, skjult } = synlighet(bilde({ objekter: [utsnitt, sladd] }));
+    const { synlig, skjult } = alene(bilde({ objekter: [utsnitt, sladd] }));
     expect(synlig.objekter).toEqual([sladd]);
     expect(skjult.get('u')).toBe('sladdet');
   });
 
   it('utelater tekstbokser som treffes', () => {
-    const { synlig, skjult } = synlighet(
+    const { synlig, skjult } = alene(
       bilde({ objekter: [tekstboks({ rekt: rekt(50, 0, 100, 60) }), sladd] }),
     );
     expect(synlig.objekter).toEqual([sladd]);
     expect(skjult.get('boks')).toBe('sladdet');
+  });
+
+  it('gjelder tekstbokser og streker i alle visninger av samme bildekilde', () => {
+    const boks = tekstboks({ rekt: rekt(50, 0, 100, 60) });
+    const strek = frihand([
+      [0, 50],
+      [300, 50],
+    ]);
+    const a = { ...bilde({ objekter: [sladd] }), id: 'a' };
+    const b = { ...bilde({ objekter: [boks, strek] }), id: 'b' };
+    const annet = { ...b, id: 'annet', bildeId: 'et annet bilde' };
+
+    const for_ = synligeIllustrasjoner([b, annet]).get('b');
+    expect(for_?.synlig.objekter).toEqual([boks, strek]);
+
+    // Illustrasjon b er samme objekt som før. Det huskede svaret gjelder ikke lenger.
+    const etter = synligeIllustrasjoner([a, b, annet]);
+    expect(etter.get('b')?.synlig.objekter).toMatchObject([
+      { type: 'frihand', punkter: [naer(0, 50), naer(99, 50)] },
+      { type: 'frihand', punkter: [naer(201, 50), naer(300, 50)] },
+      sladd,
+    ]);
+    expect(etter.get('b')?.skjult.get('boks')).toBe('sladdet');
+    // Det som deles, bygger på det samme.
+    expect(synligInnhold({ blokker: [a, b] }).blokker[1]).toBe(etter.get('b')?.synlig);
+    expect(etter.get('annet')?.synlig.objekter).toEqual([boks, strek]);
+    // Uendret innhold gir samme objekt, så ombrytingen slipper å regne på nytt.
+    expect(synligeIllustrasjoner([a, b, annet]).get('b')).toBe(etter.get('b'));
   });
 });
 

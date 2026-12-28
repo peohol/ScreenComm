@@ -1,0 +1,81 @@
+body {
+  margin: 0;
+  background: var(--underlag);
+  color: var(--blekk);
+  font-family: var(--skrift-ui);
+}
+
+.verktoylinje {
+  position: sticky;
+  z-index: var(--lag-linje);
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--luft-1);
+  block-size: var(--verktoylinje);
+  padding-inline: var(--luft-4);
+  background: var(--flate);
+  border-block-end: 1px solid var(--strek);
+}
+
+.knapp {
+  display: inline-grid;
+  place-items: center;
+  block-size: var(--knapp);
+  min-inline-size: var(--knapp);
+  padding: 0;
+  border: 0;
+  border-radius: var(--hjorne-m);
+  background: none;
+  color: inherit;
+}
+
+.knapp:hover {
+  background: var(--peker-over);
+}
+
+.knapp[aria-pressed="true"] {
+  background: var(--valgt);
+  box-shadow: inset 0 -2px var(--valgt-merke);
+}
+
+.knapp:disabled {
+  opacity: 0.38;
+}
+
+.knapp:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.skrivebord {
+  overflow-x: auto;
+  padding-block: var(--luft-7);
+}
+
+.bunke {
+  position: relative;
+  margin-inline: auto;
+}
+
+.ark {
+  position: absolute;
+  background: var(--ark);
+  box-shadow: var(--skygge-ark);
+}
+
+.blad {
+  position: relative;
+  display: grid;
+  justify-content: center;
+  align-content: start;
+}
+
+.dokument ::selection {
+  background: var(--utvalg);
+}
+
+.dokument .tegning[data-valgt] {
+  outline: 2px solid var(--bilde);
+  outline-offset: 2px;
+}
