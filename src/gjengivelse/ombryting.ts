@@ -5,8 +5,16 @@ import {
   tekstfarge,
   tekststiler,
 } from '../design/dokumentstil';
-import { listenumre, nummerer } from '../dokument/nummerering';
-import type { Blokk, Dokument, Illustrasjon, Sideretning, Tekstblokk } from '../dokument/skjema';
+import { listenumre, type Nummerering, nummerer } from '../dokument/nummerering';
+import type {
+  Blokk,
+  Dokument,
+  Illustrasjon,
+  Kommentar,
+  Punkt,
+  Sideretning,
+  Tekstblokk,
+} from '../dokument/skjema';
 import { type Illustrasjonsplass, illustrasjonsplass } from '../geometri/plass';
 import { rektbane } from './baner';
 import type { Skrift } from './fonter';
@@ -102,9 +110,86 @@ const skriftAv = (stil: Tekststil, fet = false, kursiv = false): Skrift => ({
   sperring: stil.sperring,
 });
 
-const enkel = (tekst: string, stil: Tekststil): Stykke[] => [
-  { tekst, skrift: skriftAv(stil), farge: tekstfarge, utheving: null, gjennomstreket: false },
-];
+const linjehoydeI = (stil: Tekststil) => stil.linjehoyde * stil.storrelse;
+
+/** Tekst uten egen formatering, som kommentarer og bildetekst. */
+const enkleLinjer = (tekst: string, stil: Tekststil, bredde: number, maaler: Tekstmaaler) =>
+  brytLinjer<Stykke>(
+    [{ tekst, skrift: skriftAv(stil), farge: tekstfarge, utheving: null, gjennomstreket: false }],
+    bredde,
+    maaler,
+    stil.storrelse,
+  );
+
+const kommentarlinjer = ({ tekst }: Kommentar, bredde: number, maaler: Tekstmaaler) =>
+  enkleLinjer(tekst, tekststiler.kommentar, bredde - listemal.innrykk, maaler);
+
+/** Nummeret foran en kommentar i listen. `sted` er øvre venstre hjørne av den første linjen. */
+const tegnListemarkor = (kommentar: Kommentar, nummer: number, sted: Punkt, maaler: Tekstmaaler) =>
+  tegnMarkor(
+    sted.x + MARKORRADIUS,
+    sted.y + linjehoydeI(tekststiler.kommentar) / 2,
+    MARKORRADIUS,
+    kommentar,
+    nummer,
+    maaler,
+  );
+
+/** Én ferdig brutt linje med utheving og gjennomstreking. `sted` er øvre venstre hjørne. */
+function tegnLinje(
+  linje: Linje<Stykke>,
+  stil: Tekststil,
+  sted: Punkt,
+  maaler: Tekstmaaler,
+): Tegneelement[] {
+  const grunnlinje = sted.y + maaler.grunnlinje(skriftAv(stil), linjehoydeI(stil));
+  return linje.biter.flatMap(({ stykke, tekst, x, bredde }) => {
+    const { skrift, farge, utheving, gjennomstreket } = stykke;
+    const { storrelse } = skrift;
+    const venstre = sted.x + x;
+    const flate = (y: number, hoyde: number, fyll: string): Tegneelement => ({
+      type: 'bane',
+      steg: rektbane({ x: venstre, y, bredde, hoyde }),
+      strek: null,
+      fyll,
+      dekkevne: 1,
+    });
+    return [
+      ...(utheving ? [flate(grunnlinje - storrelse, storrelse * 1.28, utheving)] : []),
+      { type: 'tekst', x: venstre, y: grunnlinje, tekst, skrift, farge, dekkevne: 1 },
+      ...(gjennomstreket ? [flate(grunnlinje - storrelse * 0.3, storrelse * 0.06, farge)] : []),
+    ];
+  });
+}
+
+/**
+ * «Bilde 2» og kommentarene under hverandre, uten sideinndeling, for et bilde som skal forstås
+ * alene. Teksten er like stor som på arket. Punkt fra øvre venstre hjørne.
+ */
+export function bildeforklaring(
+  { id, kommentarer }: Illustrasjon,
+  numre: Nummerering,
+  bredde: number,
+  maaler: Tekstmaaler,
+): { elementer: Tegneelement[]; hoyde: number } {
+  const { bildetekst, kommentar: stil } = tekststiler;
+  const elementer: Tegneelement[] = [];
+  let y = bildetekst.luftFor;
+  const leggTil = (linjer: Linje<Stykke>[], x: number, av: Tekststil) => {
+    for (const linje of linjer) {
+      elementer.push(...tegnLinje(linje, av, { x, y }, maaler));
+      y += linjehoydeI(av);
+    }
+    y += av.luftEtter;
+  };
+  leggTil(enkleLinjer(`Bilde ${numre.bilder.get(id)}`, bildetekst, bredde, maaler), 0, bildetekst);
+  for (const k of kommentarer) {
+    const nummer = numre.kommentarer.get(k.id) ?? 0;
+    elementer.push(...tegnListemarkor(k, nummer, { x: 0, y }, maaler));
+    leggTil(kommentarlinjer(k, bredde, maaler), listemal.innrykk, stil);
+  }
+  return { elementer, hoyde: y - (kommentarer.length > 0 ? stil : bildetekst).luftEtter };
+}
 
 /**
  * Deler innholdet i ark. Samme resultat brukes til forhåndsvisning, PDF og sideskiftene i
@@ -201,7 +286,7 @@ class Ombryter {
     if (blokk.type === 'illustrasjon') return this.#illustrasjonsoppsett(blokk).trenger;
     const stil = tekststiler[blokk.stil];
     const { linjer } = this.#oppsett(blokk);
-    const hoyde = Math.min(linjer.length, LINJER_SAMMEN) * stil.linjehoyde * stil.storrelse;
+    const hoyde = Math.min(linjer.length, LINJER_SAMMEN) * linjehoydeI(stil);
     return blokk.stil.startsWith('overskrift') ? hoyde + this.#folge(i, stil.luftEtter) : hoyde;
   }
 
@@ -231,7 +316,7 @@ class Ombryter {
   #tekst(blokk: Tekstblokk, i: number) {
     const stil: Tekststil = tekststiler[blokk.stil];
     const { innrykk, linjer } = this.#oppsett(blokk);
-    const linjehoyde = stil.linjehoyde * stil.storrelse;
+    const linjehoyde = linjehoydeI(stil);
     const neste = this.#blokker[i + 1];
     const erOverskrift = blokk.stil.startsWith('overskrift');
     // En overskrift og det første av det den hører til, flyttes samlet hvis det er plass på et ark.
@@ -297,37 +382,8 @@ class Ombryter {
   }
 
   #linje(linje: Linje<Stykke>, stil: Tekststil, x: number, y: number, linjehoyde: number) {
-    const topp = MARG.topp + y;
-    const grunnlinje = topp + this.maaler.grunnlinje(skriftAv(stil), linjehoyde);
-    for (const bit of linje.biter) {
-      const { stykke, bredde } = bit;
-      const venstre = MARG.side + x + bit.x;
-      const flate = (dy: number, hoyde: number, fyll: string): Tegneelement => ({
-        type: 'bane',
-        steg: rektbane({ x: venstre, y: dy, bredde, hoyde }),
-        strek: null,
-        fyll,
-        dekkevne: 1,
-      });
-      const { storrelse } = stykke.skrift;
-      if (stykke.utheving) {
-        this.#side.elementer.push(flate(grunnlinje - storrelse, storrelse * 1.28, stykke.utheving));
-      }
-      this.#side.elementer.push({
-        type: 'tekst',
-        x: venstre,
-        y: grunnlinje,
-        tekst: bit.tekst,
-        skrift: stykke.skrift,
-        farge: stykke.farge,
-        dekkevne: 1,
-      });
-      if (stykke.gjennomstreket) {
-        this.#side.elementer.push(
-          flate(grunnlinje - storrelse * 0.3, storrelse * 0.06, stykke.farge),
-        );
-      }
-    }
+    const sted = { x: MARG.side + x, y: MARG.topp + y };
+    this.#side.elementer.push(...tegnLinje(linje, stil, sted, this.maaler));
     this.#side.brukt = y + linjehoyde;
   }
 
@@ -354,15 +410,10 @@ class Ombryter {
     const { bredde, hoyde: arkhoyde } = this.#flate;
     const kommentarer = ill.kommentarer.map((kommentar) => ({
       kommentar,
-      linjer: brytLinjer(
-        enkel(kommentar.tekst, tekststiler.kommentar),
-        bredde - listemal.innrykk,
-        this.maaler,
-        tekststiler.kommentar.storrelse,
-      ),
+      linjer: kommentarlinjer(kommentar, bredde, this.maaler),
     }));
-    const { linjehoyde: lh, storrelse, luftEtter } = tekststiler.kommentar;
-    const linjehoyde = lh * storrelse;
+    const { luftEtter } = tekststiler.kommentar;
+    const linjehoyde = linjehoydeI(tekststiler.kommentar);
     const listehoyde =
       kommentarer.length === 0
         ? 0
@@ -433,12 +484,10 @@ class Ombryter {
         vedNyttArk: () => this.#bildetekst(ill, ', fortsetter').tegn(),
         forste: (y) =>
           this.#side.elementer.push(
-            ...tegnMarkor(
-              MARG.side + MARKORRADIUS,
-              MARG.topp + y + linjehoyde / 2,
-              MARKORRADIUS,
+            ...tegnListemarkor(
               kommentar,
               this.#numre.kommentarer.get(kommentar.id) ?? 0,
+              { x: MARG.side, y: MARG.topp + y },
               this.maaler,
             ),
           ),
@@ -451,17 +500,12 @@ class Ombryter {
   /** «Bilde 2» over kommentarlisten, så den kan kobles til bildet også på neste ark. */
   #bildetekst(ill: Illustrasjon, tillegg: string) {
     const stil = tekststiler.bildetekst;
-    const linjehoyde = stil.linjehoyde * stil.storrelse;
+    const linjehoyde = linjehoydeI(stil);
     const tekst = `Bilde ${this.#numre.bilder.get(ill.id)}${tillegg}`;
     return {
       hoyde: stil.luftFor + linjehoyde + stil.luftEtter,
       tegn: () => {
-        const [linje] = brytLinjer(
-          enkel(tekst, stil),
-          this.#flate.bredde,
-          this.maaler,
-          stil.storrelse,
-        );
+        const [linje] = enkleLinjer(tekst, stil, this.#flate.bredde, this.maaler);
         if (linje) this.#linje(linje, stil, 0, this.#neste(stil.luftFor), linjehoyde);
         this.#luft = stil.luftEtter;
       },

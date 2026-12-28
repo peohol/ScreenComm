@@ -1,4 +1,5 @@
-import { strToU8, type Unzipped, unzipSync, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
+import { strToU8, type Unzipped, unzipSync } from 'fflate';
+import { Arkiv } from '../dokument/arkiv';
 import { nyId } from '../dokument/lag';
 import { Dokumentfeil, lesDokument } from '../dokument/les';
 import { illustrasjoner } from '../dokument/nummerering';
@@ -42,31 +43,18 @@ export async function lagArbeidsfil(
 ): Promise<Blob> {
   // En arbeidsfil som ikke kan åpnes igjen, er verre enn ingen.
   const tekst = strToU8(JSON.stringify(lesDokument(dokument))) as Uint8Array<ArrayBuffer>;
-  const deler: Blob[] = [];
-  let feil: Error | null = null;
-  const zip = new Zip((arsak, data) => {
-    if (arsak) feil = arsak;
-    else deler.push(new Blob([data as Uint8Array<ArrayBuffer>]));
-  });
-  const skriv = (fil: ZipPassThrough | ZipDeflate, data: Uint8Array) => {
-    zip.add(fil);
-    fil.push(data, true);
-    if (feil) throw feil;
-  };
-
+  const arkiv = new Arkiv();
   const liste = { app: 'ScreenComm', arkiv: ARKIVVERSJON, dokument: await sha256(tekst) };
-  skriv(new ZipPassThrough(INNHOLDSLISTE), strToU8(JSON.stringify(liste)));
-  skriv(new ZipDeflate(DOKUMENT), tekst);
+  arkiv.leggTilTekst(INNHOLDSLISTE, strToU8(JSON.stringify(liste)));
+  arkiv.leggTilTekst(DOKUMENT, tekst);
   for (const id of bildeIder(dokument)) {
     const bilde = await hentBilde(id);
     if (!bilde) {
       throw new Arbeidsfilfeil('Et bilde i dokumentet mangler, så arbeidsfilen kan ikke lages.');
     }
-    // Bildene er komprimert fra før.
-    skriv(new ZipPassThrough(bildesti(id)), new Uint8Array(await bilde.blob.arrayBuffer()));
+    await arkiv.leggTilBilde(bildesti(id), bilde.blob);
   }
-  zip.end();
-  const fil = new Blob(deler, { type: ARBEIDSFILTYPE });
+  const fil = arkiv.ferdig(ARBEIDSFILTYPE);
   if (fil.size > GRENSER.samlet) {
     throw new Arbeidsfilfeil('Dokumentet er større enn 1 GB. Del det i flere dokumenter.');
   }
