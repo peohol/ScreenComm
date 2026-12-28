@@ -54,7 +54,10 @@ export function begynnDrag(start: PointerEvent, { element, lagSpoke, maal, slipp
     if (spoke || Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < TERSKEL) return;
     spoke = lagSpoke();
     spoke.classList.add('flyttespoke');
+    spoke.popover = 'manual';
     document.body.append(spoke);
+    // I topplaget, så den også synes over den store redigeringsflaten.
+    spoke.showPopover();
     element.dataset.flyttes = '';
     tegn();
   });

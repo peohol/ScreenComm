@@ -5,11 +5,12 @@ import { reglerFor } from '../../illustrasjon/objekter/register';
 import type { Utseende } from '../../illustrasjon/objekter/regler';
 import { utseendeFor } from '../../illustrasjon/standardvalg';
 import { settStorrelse, valgtStorrelse } from '../../illustrasjon/storrelsevalg';
-import { tegningAv, VELG, valgtObjekt } from '../../illustrasjon/tilstand';
+import { erStor, tegningAv, VELG, valgtObjekt } from '../../illustrasjon/tilstand';
 import { beskjaeringskommandoer } from '../../kommandoer/beskjaering';
 import { bildekommandoer } from '../../kommandoer/bilde';
 import type { Kommando } from '../../kommandoer/kommando';
-import { laasretning, objektkommandoer, verktoykommandoer } from '../../kommandoer/tegning';
+import { storflatekommandoer } from '../../kommandoer/storflate';
+import { laasretning, lupe, objektkommandoer, verktoykommandoer } from '../../kommandoer/tegning';
 import type { Redaktor } from '../../redigering/redaktor';
 import { Fargerad } from '../Fargerad';
 import { Ikon } from '../Ikon';
@@ -36,6 +37,9 @@ const fargeAv = (verdi: string) =>
 const viktighet = (nummer: number) => 2 * nummer + 1;
 const SLETT = 2;
 const FARGE = 4;
+/** Den store flaten er viktigst på smal skjerm, der bildet er lite. */
+const STOR = 8;
+const LUPE = 50;
 const BESKJAER = 12;
 const SENERE = 100;
 
@@ -45,6 +49,8 @@ const SENERE = 100;
  */
 export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
   const { leggTilPeker, fjernPeker, dupliser, slettObjekt, ...andre } = objektkommandoer;
+  const { redigerBilde, panorer } = storflatekommandoer;
+  const stor = erStor(redaktor.tilstand);
   const valgt = valgtObjekt(redaktor.tilstand);
   const erKommentar = valgt?.objekt.type === 'kommentar';
   const pekere = valgt?.objekt.type === 'tekstboks';
@@ -62,6 +68,8 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
       knapp: <Verktoyknapp kommando={k} redaktor={redaktor} />,
     })),
     ...egenskaper(redaktor),
+    enkel(lupe, 'syn', LUPE),
+    enkel(stor ? panorer : redigerBilde, 'syn', STOR),
     ...(pekere ? [enkel(leggTilPeker, 'objekt', SENERE)] : []),
     ...(erKommentar
       ? [enkel(andre.kommentarOpp, 'objekt', SENERE), enkel(andre.kommentarNed, 'objekt', SENERE)]
@@ -70,7 +78,7 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
         : []),
     ...(valgt ? [enkel(slettObjekt, 'objekt', SLETT)] : []),
     enkel(beskjaeringskommandoer.beskjaer, 'bilde', BESKJAER),
-    storrelse(redaktor),
+    ...(stor ? [] : [storrelse(redaktor)]),
     enkel(bildekommandoer.settInnBilde, 'bilde', SENERE),
     ...(pekere ? bareIMer('flere', fjernPeker) : []),
     ...(valgt && !erKommentar ? bareIMer('flere', andre.flyttForover, andre.flyttBakover) : []),

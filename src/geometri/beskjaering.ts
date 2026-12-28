@@ -1,5 +1,5 @@
-import { likeRekter } from '../dokument/rekt';
-import type { Illustrasjon, Rekt } from '../dokument/skjema';
+import { bunn, hoyre, likeRekter } from '../dokument/rekt';
+import type { Illustrasjon, Punkt, Rekt } from '../dokument/skjema';
 
 /** Det minste utsnittet det går an å beskjære til, i kildepiksler. */
 const MINSTE_SIDE = 8;
@@ -8,6 +8,12 @@ export const heleBildet = ({ kildestorrelse }: Pick<Illustrasjon, 'kildestorrels
   x: 0,
   y: 0,
   ...kildestorrelse,
+});
+
+/** Nærmeste punkt på bildet. En kommentar utenfor det synlige bildet ville blitt borte. */
+export const paaBildet = ({ x, y }: Punkt, bilde: Rekt): Punkt => ({
+  x: Math.min(Math.max(x, bilde.x), hoyre(bilde)),
+  y: Math.min(Math.max(y, bilde.y), bunn(bilde)),
 });
 
 export const erBeskaaret = (ill: Illustrasjon): boolean =>

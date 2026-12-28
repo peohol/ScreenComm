@@ -33,6 +33,25 @@ export function rekthaandtak(r: Rekt, sider: readonly string[] = ALLE_SIDER): Ha
   });
 }
 
+/** Hjørnet som står fast når håndtaket dras. */
+const fastHjorne = (r: Rekt, p: { x: Side; y: Side }): Punkt => ({
+  x: p.x < 0 ? hoyre(r) : r.x,
+  y: p.y < 0 ? bunn(r) : r.y,
+});
+
+/** Punktet håndtaket havner på. En kant følger bare pekeren på tvers. */
+export function siktRekt(r: Rekt, id: string, til: Punkt, laast: boolean): Punkt {
+  const p = PLASS[id];
+  if (!p || !laast || p.x === 0 || p.y === 0 || r.bredde <= 0 || r.hoyde <= 0) return til;
+  const fast = fastHjorne(r, p);
+  const [bredde, hoyde] = [til.x - fast.x, til.y - fast.y];
+  const skala = Math.max(Math.abs(bredde) / r.bredde, Math.abs(hoyde) / r.hoyde);
+  return {
+    x: fast.x + (bredde < 0 ? -1 : 1) * r.bredde * skala,
+    y: fast.y + (hoyde < 0 ? -1 : 1) * r.hoyde * skala,
+  };
+}
+
 /**
  * Rektangelet etter at et håndtak er dratt. Motsatt side står fast, og det kan dras forbi den.
  * Med lås beholder hjørnene sideforholdet.
@@ -40,17 +59,12 @@ export function rekthaandtak(r: Rekt, sider: readonly string[] = ALLE_SIDER): Ha
 export function draRekt(r: Rekt, id: string, til: Punkt, laast: boolean): Rekt {
   const p = PLASS[id];
   if (!p) return r;
-  const fast = { x: p.x < 0 ? hoyre(r) : r.x, y: p.y < 0 ? bunn(r) : r.y };
-  let [bredde, hoyde] = [
-    p.x === 0 ? r.bredde : til.x - fast.x,
-    p.y === 0 ? r.hoyde : til.y - fast.y,
-  ];
-  if (laast && p.x !== 0 && p.y !== 0 && r.bredde > 0 && r.hoyde > 0) {
-    const skala = Math.max(Math.abs(bredde) / r.bredde, Math.abs(hoyde) / r.hoyde);
-    bredde = (bredde < 0 ? -1 : 1) * r.bredde * skala;
-    hoyde = (hoyde < 0 ? -1 : 1) * r.hoyde * skala;
-  }
-  return mellom(fast, { x: fast.x + bredde, y: fast.y + hoyde });
+  const fast = fastHjorne(r, p);
+  const sikt = siktRekt(r, id, til, laast);
+  return mellom(fast, {
+    x: p.x === 0 ? hoyre(r) : sikt.x,
+    y: p.y === 0 ? bunn(r) : sikt.y,
+  });
 }
 
 export const flyttRekt = (r: Rekt, dx: number, dy: number): Rekt => ({

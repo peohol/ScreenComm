@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Illustrasjon, Objekt, Punkt } from '../dokument/skjema';
-import { apne, dra, objekter, paaSkjermen, settZoom, siste } from '../test/tegning';
+import { apne, dra, naer, objekter, paaSkjermen, settZoom, siste } from '../test/tegning';
 import { testdokument } from '../test/testdokument';
-
-const naer = (x: number, y: number, slingring: number) => ({
-  x: expect.closeTo(x, slingring),
-  y: expect.closeTo(y, slingring),
-});
 
 for (const { zoom, tetthet } of [
   { zoom: 1, tetthet: 1 },

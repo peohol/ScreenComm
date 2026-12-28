@@ -1,6 +1,8 @@
+import { erStor } from '../../illustrasjon/tilstand';
 import { beskjaeringskommandoer } from '../../kommandoer/beskjaering';
 import { synligSnarvei } from '../../kommandoer/kommando';
-import { laasretning } from '../../kommandoer/tegning';
+import { storflatekommandoer } from '../../kommandoer/storflate';
+import { laasretning, lupe } from '../../kommandoer/tegning';
 import type { Redaktor } from '../../redigering/redaktor';
 import { Knapp } from '../Knapp';
 import { enkeltverktoy, Verktoyrad } from '../Verktoyrad';
@@ -29,6 +31,10 @@ export function Beskjaeringslinje({ redaktor }: { redaktor: Redaktor }) {
         },
         enkeltverktoy(nullstillBeskjaering, redaktor, 'valg', 2),
         enkeltverktoy(laasretning, redaktor, 'valg', 3),
+        enkeltverktoy(lupe, redaktor, 'syn', 5),
+        ...(erStor(redaktor.tilstand)
+          ? [enkeltverktoy(storflatekommandoer.panorer, redaktor, 'syn', 4)]
+          : []),
       ]}
     />
   );

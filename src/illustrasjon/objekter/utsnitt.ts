@@ -1,7 +1,8 @@
 import { bunn, harRekt, hoyre, mellom, senter, snitt, utvid } from '../../dokument/rekt';
 import type { Illustrasjon, Objekt, ObjektAv, Rekt } from '../../dokument/skjema';
+import { paaBildet } from '../../geometri/beskjaering';
 import { omfang } from '../../geometri/former';
-import { laasKvadrat } from '../../geometri/laas';
+import { laasKvadrat, siktKvadrat } from '../../geometri/laas';
 import { trefferRekt } from '../../geometri/treff';
 import {
   fellesfelt,
@@ -11,7 +12,7 @@ import {
   strekfelt,
   type Verktoy,
 } from './regler';
-import { draRekt, flyttRekt, HJORNER, rekthaandtak } from './rekthaandtak';
+import { draRekt, flyttRekt, HJORNER, rekthaandtak, siktRekt } from './rekthaandtak';
 
 export type Utsnitt = ObjektAv<'utsnitt'>;
 
@@ -57,6 +58,13 @@ export const utsnitt: Objektregler<Utsnitt> = {
     // Sideforholdet er alltid låst, ellers blir detaljen fortegnet.
     const maal = draRekt(o.maal, id, til, true);
     return maal.bredde > 0 && maal.hoyde > 0 ? { ...o, maal } : o;
+  },
+  sikt: (o, id, til, laast, omgivelser) => {
+    if (id === KILDE) return senter(utsnitt.dra(o, id, til, laast, omgivelser).kilde);
+    const hjorne = HJORNER.find((h) => kildehjorne(h) === id);
+    return hjorne
+      ? paaBildet(siktRekt(o.kilde, hjorne, til, laast), hele(omgivelser))
+      : siktRekt(o.maal, id, til, true);
   },
   haandtak: (o, { punkt }) => {
     const minst = PLASS_TIL_HJORNER * punkt;
@@ -142,6 +150,7 @@ export const utsnittsverktoyet: Verktoy = {
   egenskaper: ['farge', 'tykkelse', 'forbindelse'],
   standard: { tykkelse: 1.5 },
   engangs: true,
+  sikt: (fra, til, laast, { beskjaering }) => paaBildet(siktKvadrat(fra, til, laast), beskjaering),
   lag: (punkter, g) => {
     const [fra] = punkter;
     const til = punkter.at(-1) ?? fra;

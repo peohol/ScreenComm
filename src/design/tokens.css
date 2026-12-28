@@ -81,12 +81,6 @@
   --skygge-meny: 0 0 0 1px #12332d1f, 0 8px 28px #12332d2e;
   --skygge-dialog: 0 0 0 1px #12332d1f, 0 20px 60px #12332d47;
 
-  /* Lagrekkefølge */
-  --lag-linje: 10;
-  --lag-meny: 20;
-  --lag-dialog: 30;
-  --lag-tips: 40;
-
   /* Bevegelse */
   --tid-rask: 90ms; /* peker over, trykk */
   --tid-rolig: 160ms; /* menyer og paneler */

@@ -1,3 +1,4 @@
+import { chainCommands } from 'prosemirror-commands';
 import type { EditorState } from 'prosemirror-state';
 import {
   aktiver,
@@ -11,6 +12,7 @@ import {
   redigerTekst,
   slett,
   vekslLaas,
+  vekslLupe,
   velgObjekt,
   velgVerktoy,
 } from '../illustrasjon/handlinger';
@@ -19,6 +21,7 @@ import { VERKTOY } from '../illustrasjon/objekter/register';
 import { aktivIllustrasjon, tegningAv, VELG, valgtObjekt } from '../illustrasjon/tilstand';
 import type { Kommando } from './kommando';
 import { iBildet, type Kontekstkilde } from './kontekst';
+import { panorer } from './storflate';
 
 const erAktivt = (id: string) => (state: EditorState) =>
   aktivIllustrasjon(state) !== null && tegningAv(state).verktoy === id;
@@ -110,6 +113,19 @@ export const laasretning: Kommando = {
   erPaa: (state) => tegningAv(state).laast,
 };
 
+/** Den andre bryteren. Holdes Alt nede, vises lupen så lenge. */
+export const lupe: Kommando = {
+  id: 'lupe',
+  navn: 'Lupe',
+  ikon: 'lupe',
+  skriv: 'Alt',
+  utfor: vekslLupe,
+  erPaa: (state) => tegningAv(state).lupe,
+};
+
+/** Så langt en piltast flytter utsnittet i den store flaten, i skjermpiksler. */
+const PANORERSTEG = 40;
+
 const piler = [
   { id: 'venstre', tast: 'ArrowLeft', dx: -1, dy: 0 },
   { id: 'hoyre', tast: 'ArrowRight', dx: 1, dy: 0 },
@@ -121,7 +137,10 @@ const piler = [
     navn: `Flytt ${steg} ${steg === 1 ? 'piksel' : 'piksler'} ${id === 'hoyre' ? 'mot høyre' : id === 'venstre' ? 'mot venstre' : id}`,
     ikon: 'flytt',
     snarveier: [steg === 1 ? tast : `Shift-${tast}`],
-    utfor: flytt(dx * steg, dy * steg),
+    utfor: chainCommands(
+      flytt(dx * steg, dy * steg),
+      panorer(dx * steg * PANORERSTEG, dy * steg * PANORERSTEG),
+    ),
   })),
 );
 
@@ -156,6 +175,7 @@ export const tegnekommandoer: Record<string, Kommando> = Object.fromEntries(
     ...verktoykommandoer,
     ...Object.values(objektkommandoer),
     laasretning,
+    lupe,
     ...tastaturkommandoer,
   ].map((k) => [k.id, k]),
 );

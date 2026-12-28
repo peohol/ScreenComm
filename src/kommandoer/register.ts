@@ -6,6 +6,7 @@ import { fargekommandoer } from './farger';
 import { historikkommandoer } from './historikk';
 import type { Kommando } from './kommando';
 import { sidekommandoer } from './side';
+import { storflatekommandoer } from './storflate';
 import { tegnekommandoer } from './tegning';
 import { stilkommandoer, tekstkommandoer } from './tekst';
 import { utklippskommandoer } from './utklipp';
@@ -23,6 +24,7 @@ export const kommandoer = {
   ...utklippskommandoer,
   ...visningskommandoer,
   ...tegnekommandoer,
+  ...storflatekommandoer,
 };
 
 /**

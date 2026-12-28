@@ -1,6 +1,6 @@
 import { mellom } from '../../dokument/rekt';
 import type { Objekt, ObjektAv, Punkt } from '../../dokument/skjema';
-import { laasKvadrat } from '../../geometri/laas';
+import { siktKvadrat } from '../../geometri/laas';
 import { trefferEllipse, trefferRekt } from '../../geometri/treff';
 import {
   type Egenskap,
@@ -12,7 +12,7 @@ import {
   type Tegnegrunnlag,
   type Verktoy,
 } from './regler';
-import { draRekt, flyttRekt, rekthaandtak } from './rekthaandtak';
+import { draRekt, flyttRekt, rekthaandtak, siktRekt } from './rekthaandtak';
 
 type Rektangel = ObjektAv<'rektangel'>;
 type Ellipse = ObjektAv<'ellipse'>;
@@ -26,11 +26,15 @@ const dra = <O extends Rektangel | Ellipse>(o: O, id: string, til: Punkt, laast:
   rekt: draRekt(o.rekt, id, til, laast),
 });
 
+const sikt = (o: Rektangel | Ellipse, id: string, til: Punkt, laast: boolean) =>
+  siktRekt(o.rekt, id, til, laast);
+
 export const rektangel: Objektregler<Rektangel> = {
   navn: () => 'Rektangel',
   verktoy: () => 'rektangel',
   flytt,
   dra,
+  sikt,
   haandtak: (o) => rekthaandtak(o.rekt),
   treffer: (o, p, margin) => trefferRekt(p, o.rekt, margin + o.tykkelse / 2, o.fyll !== null),
   utseende: (o, omgivelser) => ({
@@ -51,6 +55,7 @@ export const ellipse: Objektregler<Ellipse> = {
   verktoy: () => 'ellipse',
   flytt,
   dra,
+  sikt,
   haandtak: (o) => rekthaandtak(o.rekt),
   treffer: (o, p, margin) => trefferEllipse(p, o.rekt, margin + o.tykkelse / 2, o.fyll !== null),
   utseende: (o, omgivelser) => ({ ...strekutseende(o, omgivelser), fyll: o.fyll }),
@@ -71,10 +76,10 @@ const formverktoy = (
   ikon: id,
   egenskaper,
   standard: {},
+  sikt: siktKvadrat,
   lag: (punkter, g) => {
     const [fra] = punkter;
-    const til = punkter.at(-1) ?? fra;
-    const rekt = mellom(fra, g.laast ? laasKvadrat(fra, til) : til);
+    const rekt = mellom(fra, siktKvadrat(fra, punkter.at(-1) ?? fra, g.laast));
     if (rekt.bredde < g.punkt || rekt.hoyde < g.punkt) return null;
     return lag({ ...fellesfelt(g), ...strekfelt(g), rekt, fyll: g.utseende.fyll }, g);
   },

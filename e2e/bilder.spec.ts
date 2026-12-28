@@ -320,7 +320,7 @@ test.describe('klippe, kopiere og flytte', () => {
 
     await page.getByRole('button', { name: 'Flytt bilde 1' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Beskjær' })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: 'Rediger bilde' })).toBeFocused();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     expect(await oversikt(page)).toEqual(['Først', '300', 'Midten', 'Sist']);

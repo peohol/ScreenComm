@@ -3,6 +3,7 @@ import { velgOgSettInnBilder } from '../redigering/innsetting';
 import { beskjaeringskommandoer } from './beskjaering';
 import type { Kommando } from './kommando';
 import { sidekommandoer } from './side';
+import { storflatekommandoer } from './storflate';
 
 export const bildekommandoer = {
   settInnBilde: {
@@ -38,7 +39,11 @@ const { flyttOpp: opp, flyttNed: ned, slettBilde } = bildekommandoer;
 
 /** Det som kan gjøres med hele illustrasjonen, gruppert slik det vises i menyer. */
 export const bildehandlinger: readonly (readonly Kommando[])[] = [
-  [beskjaeringskommandoer.beskjaer, beskjaeringskommandoer.nullstillBeskjaering],
+  [
+    storflatekommandoer.redigerBilde,
+    beskjaeringskommandoer.beskjaer,
+    beskjaeringskommandoer.nullstillBeskjaering,
+  ],
   [opp, ned, sidekommandoer.liggendeArkForBildet],
   [slettBilde],
 ];

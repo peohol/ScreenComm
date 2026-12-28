@@ -2,20 +2,22 @@ import { chainCommands } from 'prosemirror-commands';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { medNyeIder, nyId } from '../dokument/lag';
 import type { Illustrasjon } from '../dokument/skjema';
+import { paaBildet } from '../geometri/beskjaering';
 import type { Angretrinn } from '../redigering/historikk';
 import { finnIllustrasjon } from '../redigering/historikk';
 import { avsluttBeskjaering, beskjaerer, flyttMedPil } from './beskjaering/handlinger';
 import { leggTil, medObjekt, uten } from './markeringer';
-import { paaBildet } from './objekter/kommentar';
 import { finnVerktoy, reglerFor } from './objekter/register';
 import type { Markering, Utseende } from './objekter/regler';
 import { medNyPeker, medTekst, NY_PEKER } from './objekter/tekstboks';
 import { utseendeFor } from './standardvalg';
 import {
   aktivIllustrasjon,
+  erStor,
   erTom,
   INGEN_VALGT,
   omgivelserFor,
+  PANORER,
   settTegning,
   type Tegneendring,
   tegneendring,
@@ -186,6 +188,15 @@ export const velgVerktoy =
     return true;
   };
 
+/** Hånden i den store flaten. Beskjæringen fortsetter, og der slår samme knapp hånden av igjen. */
+export const velgHaand: Command = (state, dispatch) => {
+  if (!erStor(state)) return false;
+  if (!beskjaerer(state)) return velgVerktoy(PANORER)(state, dispatch);
+  const verktoy = tegningAv(state).verktoy === PANORER ? VELG : PANORER;
+  dispatch?.(settTegning(state.tr, { verktoy }));
+  return true;
+};
+
 /** Gjør illustrasjonen aktiv om den ikke er det, og bytter hva som er valgt i den. */
 const velgI =
   (illustrasjonId: string, valg: Tegneendring): Command =>
@@ -209,7 +220,21 @@ export const velgObjekt = (
 export const skrivIObjekt = (illustrasjonId: string, objektId: string): Command =>
   velgI(illustrasjonId, { valgt: objektId, skriver: true });
 
-/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg. */
+/** Åpner den aktive illustrasjonen i den store flaten. En ny boks uten tekst blir ikke med. */
+export const apneStor: Command = (state, dispatch) => {
+  if (!aktivIllustrasjon(state) || erStor(state)) return false;
+  dispatch?.(settTegning(state.tr, { stor: true, ...(tegningAv(state).nytt && INGEN_VALGT) }));
+  return true;
+};
+
+export const lukkStor: Command = (state, dispatch) => {
+  if (!erStor(state)) return false;
+  dispatch?.(settTegning(state.tr, { stor: false }));
+  return true;
+};
+
+/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg
+ * og fra den store flaten til dokumentet. */
 export const avbryt: Command = (state, dispatch, visning) => {
   if (!aktivIllustrasjon(state)) return false;
   if (beskjaerer(state)) return avsluttBeskjaering(state, dispatch, visning);
@@ -217,7 +242,7 @@ export const avbryt: Command = (state, dispatch, visning) => {
   if (skriver) return velgFerdigBoks(state, dispatch);
   if (valgt) dispatch?.(settTegning(state.tr, INGEN_VALGT));
   else if (verktoy !== VELG) dispatch?.(settTegning(state.tr, { verktoy: VELG }));
-  else return false;
+  else return lukkStor(state, dispatch);
   return true;
 };
 
@@ -302,8 +327,12 @@ export const brukVerktoy =
     return !!objekt && settInn(ill.id, objekt, true)(state, dispatch);
   };
 
-export const vekslLaas: Command = (state, dispatch) => {
-  if (!aktivIllustrasjon(state)) return false;
-  dispatch?.(settTegning(state.tr, { laast: !tegningAv(state).laast }));
-  return true;
-};
+const veksle =
+  (bryter: 'laast' | 'lupe'): Command =>
+  (state, dispatch) => {
+    if (!aktivIllustrasjon(state)) return false;
+    dispatch?.(settTegning(state.tr, { [bryter]: !tegningAv(state)[bryter] }));
+    return true;
+  };
+export const vekslLaas = veksle('laast');
+export const vekslLupe = veksle('lupe');

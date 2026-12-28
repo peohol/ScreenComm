@@ -19,10 +19,12 @@ import type { Markering, Omgivelser } from './objekter/regler';
 import { lagreTegnevalg, lesTegnevalg, type Tegnevalg } from './standardvalg';
 
 export const VELG = 'velg';
+/** Hånden, som flytter utsynet i stor flate. Finnes bare der. */
+export const PANORER = 'panorer';
 
 /** Visningstilstand for tegningen. Hører ikke hjemme i dokumentet eller angrehistorikken. */
 export interface Tegnetilstand {
-  /** `velg`, eller id-en til et verktøy i `VERKTOY`. */
+  /** `velg`, `panorer`, eller id-en til et verktøy i `VERKTOY`. */
   verktoy: string;
   /** Objektet eller kommentaren i den valgte illustrasjonen som har fokus. */
   valgt: string | null;
@@ -38,6 +40,10 @@ export interface Tegnetilstand {
   beskjaerer: boolean;
   /** Bryteren som låser retning og proporsjoner, for den som ikke har Shift. */
   laast: boolean;
+  /** Bryteren som holder lupen fremme, for den som ikke har Alt. */
+  lupe: boolean;
+  /** Om den valgte illustrasjonen er åpen i den store redigeringsflaten. */
+  stor: boolean;
   valg: Tegnevalg;
   maaler: Tekstmaaler;
 }
@@ -60,7 +66,15 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
     state: {
       init: () => {
         const valg = lesTegnevalg({ sisteVerktoy: VERKTOY[0].id, utseende: {} });
-        return { ...INGEN_VALGT, verktoy: valg.sisteVerktoy, laast: false, valg, maaler };
+        return {
+          ...INGEN_VALGT,
+          verktoy: valg.sisteVerktoy,
+          laast: false,
+          lupe: false,
+          stor: false,
+          valg,
+          maaler,
+        };
       },
       apply(tr, forrige, gammel, ny) {
         const endring: Tegneendring | undefined = tr.getMeta(nokkel);
@@ -68,12 +82,18 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
         const byttet = for_?.id !== naa?.id;
         if (!endring && !byttet && for_ === naa) return forrige;
 
-        const neste = { ...forrige, ...(byttet && INGEN_VALGT), ...endring };
+        // Forlater brukeren bildet, lukkes også den store flaten.
+        const forlatt = byttet && { ...INGEN_VALGT, stor: false };
+        const neste = { ...forrige, ...forlatt, ...endring };
         // Et nytt skjermbilde er klart til å pekes på med en gang.
         if (byttet && naa && tr.docChanged && !finnIllustrasjon(gammel, naa.id)) {
           neste.verktoy = neste.valg.sisteVerktoy;
         }
-        const huskes = neste.verktoy !== VELG && !finnVerktoy(neste.verktoy)?.engangs;
+        // Beskjæringen begynner med å dra i kantene, ikke med å flytte utsynet.
+        const begynner = neste.beskjaerer && !forrige.beskjaerer;
+        if (neste.verktoy === PANORER && (!neste.stor || begynner)) neste.verktoy = VELG;
+        const tegner = neste.verktoy !== VELG && neste.verktoy !== PANORER;
+        const huskes = tegner && !finnVerktoy(neste.verktoy)?.engangs;
         if (huskes && neste.verktoy !== neste.valg.sisteVerktoy) {
           neste.valg = { ...neste.valg, sisteVerktoy: neste.verktoy };
         }
@@ -116,6 +136,10 @@ export const aktivIllustrasjon = ({ selection }: EditorState): Illustrasjon | nu
   selection instanceof NodeSelection && erIllustrasjon(selection.node)
     ? illustrasjonI(selection.node)
     : null;
+
+/** Om illustrasjonen med denne id-en er åpen i den store redigeringsflaten. */
+export const erStor = (state: EditorState, id = aktivIllustrasjon(state)?.id): boolean =>
+  id !== undefined && aktivIllustrasjon(state)?.id === id && tegningAv(state).stor;
 
 export const settTegning = (tr: Transaction, endring: Tegneendring): Transaction =>
   tr.setMeta(nokkel, endring);

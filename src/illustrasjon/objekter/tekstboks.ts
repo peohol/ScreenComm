@@ -2,7 +2,7 @@ import { nyId } from '../../dokument/lag';
 import { bunn, hoyre, mellom, senter } from '../../dokument/rekt';
 import type { ObjektAv, Peker, Punkt, Rekt } from '../../dokument/skjema';
 import { pekerstart } from '../../geometri/former';
-import { laasKvadrat, laasRetning, pluss } from '../../geometri/laas';
+import { pluss, siktKvadrat, siktRetning } from '../../geometri/laas';
 import { avstandTilLinje, trefferRekt } from '../../geometri/treff';
 import { lesbarTekstfarge } from '../../gjengivelse/lesbarhet';
 import { TEKSTBOKSLUFT, tekstboksoppsett } from '../../gjengivelse/tekstboks';
@@ -128,7 +128,7 @@ export const tekstboks: Objektregler<Tekstboks> = {
     },
   ],
   dra: (o, id, til, laast, omgivelser) => {
-    const mot = laast ? laasRetning(senter(o.rekt), til) : til;
+    const mot = siktRetning(senter(o.rekt), til, laast);
     if (id === NY_PEKER) {
       // Id-en følger av boksen, så den er lik gjennom hele draget og ny for hver peker.
       return { ...o, pekere: [...o.pekere, { id: nypekerId(o), maal: mot }] };
@@ -142,6 +142,9 @@ export const tekstboks: Objektregler<Tekstboks> = {
     const rekt = draRekt(o.rekt, id, { x, y: til.y }, false);
     return medHoyde({ ...o, rekt: { ...rekt, y: o.rekt.y } }, omgivelser);
   },
+  // Sidene følger pekeren, og alt annet er pekerspisser.
+  sikt: (o, id, til, laast) =>
+    id === 'v' || id === 'o' ? til : siktRetning(senter(o.rekt), til, laast),
   utseende: (o, { punkt }) => ({
     farge: o.ramme?.farge ?? o.pekerstrek.farge,
     tykkelse: o.pekerstrek.tykkelse / punkt,
@@ -229,11 +232,12 @@ export const tekstboksverktoyene: readonly [medPeker: Verktoy, uten: Verktoy] = 
     egenskaper: EGENSKAPER,
     standard: { fyll: HVIT, tykkelse: 1.5 },
     klikk: true,
-    // Draget går fra målet dit teksten skal stå.
+    // Draget går fra målet dit teksten skal stå. Det er målet som må treffe.
+    sikt: (maal) => maal,
     lag: (punkter, g) => {
       const [maal] = punkter;
       const siste = punkter.at(-1) ?? maal;
-      if (siste !== maal) return boksVed(g.laast ? laasRetning(maal, siste) : siste, maal, g);
+      if (siste !== maal) return boksVed(siktRetning(maal, siste, g.laast), maal, g);
       // Et trykk: boksen settes på den siden av målet der bildet har mest plass.
       const side = maal.x > senter(g.illustrasjon.beskjaering).x ? -1 : 1;
       return boksVed(pluss(maal, side * 44 * g.punkt, -20 * g.punkt), maal, g);
@@ -246,11 +250,10 @@ export const tekstboksverktoyene: readonly [medPeker: Verktoy, uten: Verktoy] = 
     egenskaper: EGENSKAPER,
     standard: { fyll: HVIT, tykkelse: TYNNESTE_PEKER },
     klikk: true,
+    sikt: siktKvadrat,
     lag: (punkter, g) => {
       const [fra] = punkter;
-      const siste = punkter.at(-1) ?? fra;
-      const til = g.laast ? laasKvadrat(fra, siste) : siste;
-      const rekt = mellom(fra, til);
+      const rekt = mellom(fra, siktKvadrat(fra, punkter.at(-1) ?? fra, g.laast));
       const minst = MINSTE_BREDDE * g.punkt;
       if (rekt.bredde >= minst) return lagBoks(rekt, [], g);
       return lagBoks({ ...rekt, bredde: 2 * minst }, [], g);

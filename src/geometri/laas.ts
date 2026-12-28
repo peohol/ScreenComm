@@ -13,6 +13,14 @@ export function laasRetning(fra: Punkt, til: Punkt): Punkt {
   return pluss(fra, rx * lengde, ry * lengde);
 }
 
+/** `til`, eller nærmeste retning når den er låst. */
+export const siktRetning = (fra: Punkt, til: Punkt, laast: boolean): Punkt =>
+  laast ? laasRetning(fra, til) : til;
+
+/** `til`, eller hjørnet som gir et kvadrat når det er låst. */
+export const siktKvadrat = (fra: Punkt, til: Punkt, laast: boolean): Punkt =>
+  laast ? laasKvadrat(fra, til) : til;
+
 /** Flytter `til` slik at rektangelet fra `fra` blir et kvadrat i samme retning. */
 export function laasKvadrat(fra: Punkt, til: Punkt): Punkt {
   const [dx, dy] = [til.x - fra.x, til.y - fra.y];

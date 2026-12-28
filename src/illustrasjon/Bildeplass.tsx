@@ -17,18 +17,19 @@ export function Bildeplass({
   data,
   plass,
   navn,
+  visningszoom,
   redaktor,
   bildeadresse,
 }: {
   data: Illustrasjon;
   plass: Illustrasjonsplass;
   navn: string;
+  visningszoom: number;
   redaktor: Redaktor;
   bildeadresse: (id: string) => string;
 }) {
-  const { tilstand } = redaktor;
-  const beskjaeres = beskjaerer(tilstand) && aktivIllustrasjon(tilstand)?.id === data.id;
-  const vist = beskjaeres ? plassForHele(data, plass) : plass;
+  const vist = redigeringsplass(redaktor, data, plass);
+  const beskjaeres = vist !== plass;
   return (
     <div
       className="bildeplass"
@@ -44,12 +45,22 @@ export function Bildeplass({
           }}
         />
       )}
-      <Tegneflate {...{ data, navn, redaktor, bildeadresse }} plass={vist}>
+      <Tegneflate {...{ data, navn, visningszoom, redaktor, bildeadresse }} plass={vist}>
         {(sted) => <Storrelseshaandtak {...{ data, plass, redaktor, sted }} />}
       </Tegneflate>
     </div>
   );
 }
+
+/** Plassen bildet redigeres på. Den er en annen enn plassen på arket bare mens det beskjæres. */
+export const redigeringsplass = (
+  { tilstand }: Redaktor,
+  data: Illustrasjon,
+  plass: Illustrasjonsplass,
+): Illustrasjonsplass =>
+  beskjaerer(tilstand) && aktivIllustrasjon(tilstand)?.id === data.id
+    ? plassForHele(data, plass)
+    : plass;
 
 /** Flaten under beskjæringen: hele originalen, med alt som er plassert rundt den. */
 function plassForHele(

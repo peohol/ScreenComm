@@ -5,32 +5,38 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import './tegneflate.css';
 import { nummerer } from '../dokument/nummerering';
-import { snitt, utvid } from '../dokument/rekt';
+import { senter, snitt, utvid } from '../dokument/rekt';
 import type { Illustrasjon, Punkt, Rekt } from '../dokument/skjema';
 import { plasser, punktFra, punktTil } from '../geometri/avbildning';
+import { heleBildet } from '../geometri/beskjaering';
 import { omfang } from '../geometri/former';
-import type { Illustrasjonsplass } from '../geometri/plass';
+import { type Illustrasjonsplass, illustrasjonsramme } from '../geometri/plass';
 import { erSynlig, type Synlighet, synlighet } from '../geometri/synlighet';
 import { tegnIllustrasjon } from '../gjengivelse/tegnillustrasjon';
+import { angre } from '../redigering/historikk';
 import type { Redaktor } from '../redigering/redaktor';
 import { Beskjaeringslag, Beskjaeringstegning } from './beskjaering/Beskjaeringslag';
 import { beskjaer, flytterUtsnittet, kantVed } from './beskjaering/gest';
 import { velgKant } from './beskjaering/handlinger';
-import { medStedIRo, useFokusTilDokumentet } from './fokus';
+import { harEgneHendelser, medStedIRo, useFokusTilDokumentet } from './fokus';
 import { draHaandtak, flyttObjekt, type Gest, tegn } from './gest';
-import { avsluttSkriving, velgObjekt } from './handlinger';
-import { medObjekt, somMarkering } from './markeringer';
+import { apneStor, avsluttSkriving, velgObjekt } from './handlinger';
+import { Lupe, visPiksler } from './Lupe';
+import { finnMarkering, medObjekt, somMarkering, uten } from './markeringer';
 import { finnVerktoy, reglerFor } from './objekter/register';
 import type { Haandtak, Markering, Omgivelser } from './objekter/regler';
 import { rekthaandtak } from './objekter/rekthaandtak';
 import { Tegning, visningsrute } from './Tegning';
 import { Tekstfelt } from './Tekstfelt';
-import { aktivIllustrasjon, medAlleSladder, medNytt, tegningAv } from './tilstand';
+import { aktivIllustrasjon, erTom, medAlleSladder, medNytt, PANORER, tegningAv } from './tilstand';
+import { useSikte } from './useSikte';
 
 /** Så langt må pekeren flytte seg før et trykk blir et drag, i skjermpiksler. */
 const DRAGSTART = { mouse: 3, pen: 4, touch: 8 };
@@ -40,7 +46,10 @@ const forPeker = (grenser: typeof DRAGSTART, type: string) =>
   grenser[type as keyof typeof grenser] ?? grenser.mouse;
 
 /** Mindre sider enn dette, i skjermpiksler, får bare håndtak i hjørnene. */
-const PLASS_TIL_KANTHAANDTAK = 36;
+const PLASS_TIL_KANTHAANDTAK = { fin: 36, grov: 72 };
+const PIKSLER_PER_PUNKT = 96 / 72;
+/** Luften på arket rundt det som ligger utenfor bildet, i punkt. */
+const PLATELUFT = 6;
 
 interface Drag {
   gest: Gest;
@@ -61,13 +70,18 @@ export function Tegneflate({
   data,
   plass,
   navn,
+  visningszoom,
+  stor = false,
   redaktor,
   bildeadresse,
   children,
 }: {
   data: Illustrasjon;
+  /** `ramme` er det flaten viser. I stor flate er det et vindu mot kilden. */
   plass: Illustrasjonsplass;
   navn: string;
+  visningszoom: number;
+  stor?: boolean;
   redaktor: Redaktor;
   bildeadresse: (id: string) => string;
   /** Mer oppå bildet når det er valgt. Får en funksjon som plasserer et punkt i kilden. */
@@ -80,9 +94,13 @@ export function Tegneflate({
   const verktoy = aktiv && !beskjaerer ? finnVerktoy(tegning.verktoy) : undefined;
   const { ramme, punkt, markorradius } = plass;
   const omgivelser = { punkt, original: data.kildestorrelse, maaler: tegning.maaler };
+  /** Skjermpiksler per kildepiksel. */
+  const skala = plass.tilArk.skala * PIKSLER_PER_PUNKT * visningszoom;
 
   const bildeflate = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  /** Bildet slik det var før trykket, og før det første klikket i et dobbeltklikk. */
+  const klikk = useRef({ forDette: data, forDetForste: data });
   const [utkast, settUtkast] = useState<Illustrasjon | null>(null);
 
   const lagret = medAlleSladder(tilstand, data);
@@ -136,6 +154,45 @@ export function Tegneflate({
     !!truffet &&
     (!verktoy || (!verktoy.tegnerOver && (truffet === valgt || truffet.type === 'kommentar')));
 
+  const kanter = beskjaerer ? rekthaandtak(vist.beskjaering) : [];
+  const valgteHaandtak = valgt ? synligeHaandtak(valgt, omgivelser, skala) : null;
+
+  // --- Lupe ---
+
+  const lupe = useSikte(aktiv, (peker, alt) => {
+    const naa = tegningAv(redaktor.tilstand);
+    const d = drag.current;
+    const { skala } = tilSkjerm();
+    if (d && peker) {
+      // Fingeren dekker det den peker på, så da kommer lupen av seg selv.
+      if (!d.gest.sikt || !(naa.lupe || alt || peker.finger)) return null;
+      const punkt = d.gest.sikt(d.punkter, d.shift || naa.laast);
+      const { dekker } = d.gest;
+      return {
+        punkt,
+        skala,
+        ved: peker,
+        fra: d.flyttet ? d.start : undefined,
+        finger: peker.finger,
+        dekker,
+      };
+    }
+    if (!(naa.lupe || alt) || peker?.finger) return null;
+    const id = peker ? peker.haandtak : naa.haandtak;
+    const haandtak = (beskjaerer ? kanter : valgteHaandtak)?.find(
+      (h) => h.id === id && h.art !== 'ny',
+    );
+    if (peker) {
+      const punkt = haandtak?.punkt ?? kildepunkt({ clientX: peker.x, clientY: peker.y });
+      return { punkt, skala, ved: peker, finger: false };
+    }
+    if (!haandtak || naa.skriver) return null;
+    const ved = punktTil(tilSkjerm(), haandtak.punkt);
+    return { punkt: haandtak.punkt, skala, ved, finger: false };
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: det som bestemmer hva lupen viser
+  useLayoutEffect(() => lupe.oppdater(), [tegning, data, ramme]);
+
   // --- Drag ---
 
   const oppdater = useEffectEvent(() => {
@@ -144,6 +201,7 @@ export function Tegneflate({
     d.bilde = 0;
     d.vist = d.gest.vis(d.punkter, d.shift || tegning.laast);
     settUtkast(d.vist);
+    lupe.oppdater();
   });
   const slutt = useEffectEvent((fullfor: boolean) => {
     const d = drag.current;
@@ -152,6 +210,7 @@ export function Tegneflate({
     if (fullfor) oppdater();
     drag.current = null;
     settUtkast(null);
+    lupe.oppdater();
     if (!fullfor) return;
     if (!d.flyttet) d.gest.klikk();
     else if (d.vist) {
@@ -182,8 +241,6 @@ export function Tegneflate({
       drag.current = null;
     };
   }, []);
-
-  const kanter = beskjaerer ? rekthaandtak(vist.beskjaering) : [];
 
   const velgGest = (e: PointerEvent, p: Punkt): Gest | null => {
     const id = e.target instanceof Element && e.target.closest('[data-haandtak]');
@@ -225,8 +282,10 @@ export function Tegneflate({
       slutt(false);
       return;
     }
-    if (e.button !== 0 || !e.isPrimary) return;
-    if (e.target instanceof Element && e.target.closest('[data-egne-hendelser]')) return;
+    // Hånden i stor flate tar alle trykk.
+    if (e.button !== 0 || !e.isPrimary || tegning.verktoy === PANORER) return;
+    if (harEgneHendelser(e.target)) return;
+    klikk.current.forDette = data;
     const p = kildepunkt(e);
     const gest = velgGest(e, p);
     if (!gest) return;
@@ -242,12 +301,16 @@ export function Tegneflate({
       bilde: 0,
       vist: null,
     };
+    lupe.folg(e);
+    lupe.oppdater();
     if (!tegningAv(redaktor.tilstand).skriver) redaktor.visning?.focus();
   };
 
   const vedFlytt = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
+    if (aktiv && (!d || e.pointerId === d.peker)) lupe.folg(e);
     if (!d) {
+      if (aktiv) lupe.planlegg();
       if (e.pointerType === 'mouse') {
         const p = kildepunkt(e);
         const kant = beskjaerer ? kantVed(data.beskjaering, p, treffmargin('mouse')) : null;
@@ -265,7 +328,22 @@ export function Tegneflate({
     // Alle mellompunktene gir en jevn strek også når skjermen ikke rekker å tegne hvert av dem.
     const alle = e.nativeEvent.getCoalescedEvents();
     d.punkter.push(...(alle.length > 0 ? alle : [e.nativeEvent]).map(kildepunkt));
-    d.bilde ||= requestAnimationFrame(() => oppdater());
+    // Tegnes før neste bilde vises, så streken og lupen ikke henger etter pekeren.
+    d.bilde ||= requestAnimationFrame(() => flushSync(oppdater));
+  };
+
+  /** Et dobbeltklikk der det kan skrives, gjelder teksten. Ellers åpner det den store flaten. */
+  const vedDobbeltklikk = (e: ReactMouseEvent) => {
+    const { nytt } = tegningAv(redaktor.tilstand);
+    const truffet = treff(kildepunkt(e), 'mouse');
+    const harTekst = truffet?.type === 'tekstboks' || truffet?.type === 'kommentar';
+    // Det første klikket kan ha laget en tom boks eller en kommentar. Den var ikke ment.
+    const nyKommentar =
+      truffet?.type === 'kommentar' && !finnMarkering(klikk.current.forDetForste, truffet.id);
+    const nyBoks = nytt !== null && erTom(nytt);
+    if (stor || !aktiv || beskjaerer || (harTekst && !nyBoks && !nyKommentar)) return;
+    if (nyKommentar) redaktor.utfor(angre);
+    redaktor.utfor(apneStor);
   };
 
   /** Høyreklikk og langt trykk velger det som treffes, slik at menyen gjelder det. */
@@ -290,6 +368,10 @@ export function Tegneflate({
   };
 
   const cqw = plasser(ramme, 100 / ramme.bredde);
+  // Under beskjæringen vises hele originalen.
+  const omriss = beskjaerer ? heleBildet(data) : data.beskjaering;
+  const plate =
+    stor && illustrasjonsramme({ ...resultat.synlig, beskjaering: omriss }, markorradius);
   const sted = (p: Punkt) => {
     const { x, y } = punktTil(cqw, p);
     return { left: `${x}cqw`, top: `${y}cqw` };
@@ -300,8 +382,36 @@ export function Tegneflate({
     height: `${r.hoyde * cqw.skala}cqw`,
   });
   const bilde = { adresse: bildeadresse(data.bildeId), ...data.kildestorrelse };
+  const tegningen = (dekker?: Pick<Markering, 'id'>) => (
+    <>
+      {plate && <rect className="plate" {...platemaal(plate, omriss, punkt)} />}
+      {beskjaerer ? (
+        <Beskjaeringstegning
+          {...{ resultat, numre, markorradius, bilde }}
+          ill={vist}
+          maaler={tegning.maaler}
+        />
+      ) : (
+        <Tegning
+          elementer={tegnIllustrasjon(
+            dekker ? uten(tegnes, dekker) : tegnes,
+            numre,
+            markorradius,
+            tegning.maaler,
+          )}
+          bilde={bilde}
+        />
+      )}
+      {aktiv && !beskjaerer && (
+        <g className="svak">
+          <Tegning elementer={tegnUnderSladd()} bilde={bilde} />
+        </g>
+      )}
+    </>
+  );
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: verktøyene har egne knapper og snarveier
+    // biome-ignore lint/a11y/useKeyWithClickEvents: teller bare klikk
     <div
       className="tegneflate"
       data-tegner={beskjaerer ? 'beskjaer' : verktoy?.id}
@@ -312,7 +422,16 @@ export function Tegneflate({
       onLostPointerCapture={() => slutt(false)}
       // Hindrer at nettleseren flytter fokus, og at ProseMirror tar trykket.
       onMouseDown={(e) => drag.current && e.preventDefault()}
+      onClick={(e) => {
+        if (e.detail === 1) klikk.current.forDetForste = klikk.current.forDette;
+      }}
       onDragStart={(e) => drag.current && e.preventDefault()}
+      onPointerLeave={() => {
+        if (drag.current) return;
+        lupe.slipp();
+        lupe.planlegg();
+      }}
+      onDoubleClick={vedDobbeltklikk}
       onContextMenu={vedMeny}
     >
       <div
@@ -326,24 +445,9 @@ export function Tegneflate({
           role="img"
           aria-label={navn}
           viewBox={visningsrute(ramme)}
+          data-piksler={visPiksler(skala)}
         >
-          {beskjaerer ? (
-            <Beskjaeringstegning
-              {...{ resultat, numre, markorradius, bilde }}
-              ill={vist}
-              maaler={tegning.maaler}
-            />
-          ) : (
-            <Tegning
-              elementer={tegnIllustrasjon(tegnes, numre, markorradius, tegning.maaler)}
-              bilde={bilde}
-            />
-          )}
-          {aktiv && !beskjaerer && (
-            <g className="svak">
-              <Tegning elementer={tegnUnderSladd()} bilde={bilde} />
-            </g>
-          )}
+          {tegningen()}
         </svg>
         {beskjaerer && <Beskjaeringslag {...{ resultat, markorradius, boks }} ill={vist} />}
         {kanter.map((h) => (
@@ -370,11 +474,12 @@ export function Tegneflate({
                   : reglerFor(o).navn(o)
               }
               flate={flateTil(o, markorradius, vist.beskjaering)}
-              haandtak={o === valgt ? synligeHaandtak(o, omgivelser, plass) : null}
+              haandtak={o === valgt ? valgteHaandtak : null}
               fokus={tegning.haandtak}
               skjult={underSladd(o)}
               sted={sted}
               boks={boks}
+              skala={cqw.skala}
               vedFokus={(id) => {
                 const { valgt, haandtak, skriver } = tegningAv(redaktor.tilstand);
                 if (skriver || (valgt === o.id && haandtak === id)) return;
@@ -389,6 +494,7 @@ export function Tegneflate({
           ))}
         {aktiv && !beskjaerer && children?.(sted)}
       </div>
+      {lupe.sikte && <Lupe sikte={lupe.sikte}>{tegningen(lupe.sikte.dekker)}</Lupe>}
     </div>
   );
 }
@@ -402,6 +508,7 @@ function Objektlag({
   fokus,
   sted,
   boks,
+  skala,
   vedFokus,
   redaktor,
   children,
@@ -416,6 +523,8 @@ function Objektlag({
   fokus: string | null;
   sted: (p: Punkt) => CSSProperties;
   boks: (r: Rekt) => CSSProperties;
+  /** cqw per kildepiksel. */
+  skala: number;
   vedFokus: (haandtak: string | null) => void;
   redaktor: Redaktor;
   children: React.ReactNode;
@@ -450,7 +559,7 @@ function Objektlag({
           key={h.id}
           haandtak={h}
           fokus={fokus === h.id}
-          sted={sted(h.punkt)}
+          sted={{ ...sted(h.punkt), ...utover(h, objekt, flate, skala) }}
           vedFokus={() => vedFokus(h.id)}
           redaktor={redaktor}
         />
@@ -490,7 +599,7 @@ function Haandtaksknapp({
   );
 }
 
-function flateTil(o: Markering, markorradius: number, beskjaering: Rekt): Rekt {
+export function flateTil(o: Markering, markorradius: number, beskjaering: Rekt): Rekt {
   if (o.type === 'kommentar') return utvid({ ...o.punkt, bredde: 0, hoyde: 0 }, markorradius);
   if (o.type === 'sladd') return snitt(o.rekt, beskjaering) ?? o.rekt;
   return o.type === 'tekstboks' ? o.rekt : omfang(o);
@@ -503,19 +612,47 @@ const trengerRamme = (o: Markering) =>
   (o.type === 'tekstboks' && !o.ramme && !o.bakgrunn);
 
 /** Håndtakene det er plass til. Små objekter får bare hjørner, så de ikke ligger oppå hverandre. */
-function synligeHaandtak(
-  objekt: Markering,
-  omgivelser: Omgivelser,
-  { tilArk }: Illustrasjonsplass,
-): Haandtak[] {
+function synligeHaandtak(objekt: Markering, omgivelser: Omgivelser, skala: number): Haandtak[] {
   const alle = reglerFor(objekt).haandtak(objekt, omgivelser);
   if (objekt.type === 'kommentar') return alle;
   if (!alle.some((h) => h.art === 'hjorne')) return alle;
   const { bredde, hoyde } = omfang(objekt);
-  const plass = (PLASS_TIL_KANTHAANDTAK * 72) / 96 / tilArk.skala;
+  const { fin, grov } = PLASS_TIL_KANTHAANDTAK;
+  const plass = (matchMedia('(pointer: coarse)').matches ? grov : fin) / skala;
   return alle.filter(
     (h) => h.art !== 'kant' || (h.id === 'n' || h.id === 's' ? bredde > plass : hoyde > plass),
   );
+}
+
+/**
+ * Skyver klikkflatene utover når objektet vises lite, så de ikke dekker hverandre og det fortsatt
+ * er plass til å ta tak i selve objektet. CSS-en trekker fra det klikkflaten krever, og merket som
+ * synes, blir stående på punktet.
+ */
+function utover({ art, punkt }: Haandtak, objekt: Markering, flate: Rekt, cqw: number) {
+  let [ux, uy, bredde, hoyde] = [0, 0, flate.bredde, flate.hoyde];
+  const c = senter(flate);
+  if (art === 'hjorne' || art === 'kant') {
+    [ux, uy] = [Math.sign(punkt.x - c.x), Math.sign(punkt.y - c.y)];
+  } else if (art === 'ende' && objekt.type === 'linje') {
+    const midt = { x: (objekt.fra.x + objekt.til.x) / 2, y: (objekt.fra.y + objekt.til.y) / 2 };
+    const halv = Math.hypot(punkt.x - midt.x, punkt.y - midt.y);
+    if (halv > 0) [ux, uy] = [(punkt.x - midt.x) / halv, (punkt.y - midt.y) / halv];
+    bredde = hoyde = 2 * halv;
+  }
+  return {
+    '--ut-x': ux,
+    '--ut-y': uy,
+    '--vist-bredde': `${bredde * cqw}cqw`,
+    '--vist-hoyde': `${hoyde * cqw}cqw`,
+  } as CSSProperties;
+}
+
+/** Arket under illustrasjonen, med litt luft når noe stikker utenfor bildet. */
+function platemaal(ramme: Rekt, beskjaering: Rekt, punkt: number) {
+  const utenfor = ramme.bredde > beskjaering.bredde || ramme.hoyde > beskjaering.hoyde;
+  const { x, y, bredde, hoyde } = utvid(ramme, utenfor ? PLATELUFT * punkt : 0);
+  return { x, y, width: bredde, height: hoyde };
 }
 
 /** Synligheten til en illustrasjon som er i endring, med sladdene fra resten av dokumentet. */

@@ -13,6 +13,7 @@ import {
   velgKant,
 } from './beskjaering/handlinger';
 import {
+  apneStor,
   avbryt,
   avsluttSkriving,
   brukVerktoy,
@@ -33,7 +34,15 @@ import {
 import { finnVerktoy, GRUNNUTSEENDE } from './objekter/register';
 import { utseendeFor } from './standardvalg';
 import { settStorrelse, valgtStorrelse } from './storrelsevalg';
-import { aktivIllustrasjon, tegnetilstand, tegningAv, VELG, valgtObjekt } from './tilstand';
+import {
+  aktivIllustrasjon,
+  erStor,
+  PANORER,
+  tegnetilstand,
+  tegningAv,
+  VELG,
+  valgtObjekt,
+} from './tilstand';
 
 function lag() {
   const redaktor = new Redaktor(
@@ -267,6 +276,52 @@ describe('verktøy og avbryt', () => {
     await redaktor.settInnBilder([new Blob()]);
     expect(redaktor.tilstand.selection).toBeInstanceOf(NodeSelection);
     expect(tegning().verktoy).toBe('rektangel');
+  });
+});
+
+describe('den store flaten', () => {
+  it('åpnes for det aktive bildet, og Escape går ett steg tilbake om gangen', () => {
+    const { redaktor } = lag();
+    expect(redaktor.kan(apneStor)).toBe(false);
+    redaktor.utfor(velgObjekt('ill-1', 'pil'));
+    redaktor.utfor(velgVerktoy('pil'));
+    redaktor.utfor(velgObjekt('ill-1', 'pil'));
+    redaktor.utfor(apneStor);
+    expect(redaktor.kan(apneStor)).toBe(false);
+    for (const [valgt, verktoy, stor] of [
+      [null, 'pil', true],
+      [null, VELG, true],
+      [null, VELG, false],
+    ]) {
+      redaktor.utfor(avbryt);
+      expect(tegningAv(redaktor.tilstand)).toMatchObject({ valgt, verktoy, stor });
+    }
+    expect(aktivIllustrasjon(redaktor.tilstand)?.id).toBe('ill-1');
+    expect(redaktor.kan(avbryt)).toBe(false);
+  });
+
+  it('lukkes når markøren går til teksten, og hånden blir ikke med tilbake', () => {
+    const { redaktor } = lag();
+    redaktor.utfor(velgObjekt('ill-1', null));
+    redaktor.utfor(apneStor);
+    redaktor.utfor(velgVerktoy(PANORER));
+    expect(tegningAv(redaktor.tilstand).verktoy).toBe(PANORER);
+    redaktor.settMarkor(1);
+    expect(erStor(redaktor.tilstand)).toBe(false);
+    redaktor.utfor(velgObjekt('ill-1', null));
+    expect(erStor(redaktor.tilstand)).toBe(false);
+    expect(tegningAv(redaktor.tilstand).verktoy).toBe(VELG);
+    expect(tegningAv(redaktor.tilstand).valg.sisteVerktoy).not.toBe(PANORER);
+  });
+
+  it('endrer ikke dokumentet eller historikken', () => {
+    const { redaktor, ill } = lag();
+    redaktor.utfor(velgObjekt('ill-1', null));
+    const for_ = ill();
+    redaktor.utfor(apneStor);
+    redaktor.utfor(avbryt);
+    expect(ill()).toBe(for_);
+    expect(redaktor.kan(undo)).toBe(false);
   });
 });
 

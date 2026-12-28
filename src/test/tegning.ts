@@ -1,19 +1,18 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { nyIllustrasjon } from '../dokument/lag';
 import type { Blokk, Dokument, Illustrasjon, Objekt, Punkt } from '../dokument/skjema';
 import type { Redaktor } from '../redigering/redaktor';
 import { visTestdokument } from './nettleser';
 import { TESTBILDE, testdokument } from './testdokument';
 
-/** Hjelpere for å tegne på et bilde med ekte mus i nettleseren. */
-const avsnitt = (tekst: string): Blokk => ({
+export const avsnitt = (tekst: string): Blokk => ({
   type: 'tekst',
   stil: 'brodtekst',
   liste: null,
   innhold: [{ tekst }],
 });
 
-const dokument = (over: Partial<Illustrasjon> = {}): Dokument => ({
+export const dokument = (over: Partial<Illustrasjon> = {}): Dokument => ({
   ...testdokument,
   blokker: [
     avsnitt('Over bildet'),
@@ -68,8 +67,23 @@ export async function dra(page: Page, kilde: [number, number][], slipp = true) {
   if (slipp) await page.mouse.up();
 }
 
+/** Så mange desimaler skal stemme. -1 er på nærmeste tier. */
+export const naer = (x: number, y: number, desimaler: number) => ({
+  x: expect.closeTo(x, desimaler),
+  y: expect.closeTo(y, desimaler),
+});
+
 /** Zoomer hele arket, slik visningen i appen gjør. Må vinne over målene appen selv setter. */
 export const settZoom = (page: Page, zoom: number) =>
   page.addStyleTag({
     content: `.bunke{transform:scale(${zoom})!important;--visningszoom:${zoom}!important}`,
+  });
+
+/** Slår beskjæringen av eller på for det valgte bildet. */
+export const startBeskjaering = (page: Page) =>
+  page.evaluate(async () => {
+    const { vekslBeskjaering } = await import(
+      /* @vite-ignore */ '/src/illustrasjon/beskjaering/handlinger.ts' as string
+    );
+    (window as unknown as { redaktor: Redaktor }).redaktor.utfor(vekslBeskjaering);
   });

@@ -18,6 +18,10 @@ export interface Gest {
   /** Bildet slik det blir om draget slutter her, eller null når det ikke gir noe. */
   vis: (punkter: readonly [Punkt, ...Punkt[]], laast: boolean) => Illustrasjon | null;
   ferdig: (vist: Illustrasjon) => void;
+  /** Punktet som registreres, og som lupen viser. Mangler når draget ikke peker på ett sted. */
+  sikt?: ((punkter: readonly [Punkt, ...Punkt[]], laast: boolean) => Punkt) | undefined;
+  /** Markeringen som ville dekket punktet i lupen. */
+  dekker?: Pick<Markering, 'id'> | undefined;
   /** Pekeren ble sluppet uten at den hadde flyttet seg. */
   klikk: () => void;
 }
@@ -38,6 +42,7 @@ export function tegn(
     illustrasjon: ill,
     utseende: utseendeFor(tegningAv(redaktor.tilstand).valg, verktoy.id),
   };
+  const { sikt } = verktoy;
   const sett = (objekt: Markering | null | undefined, autobredde: boolean) =>
     redaktor.utfor(
       objekt ? settInn(ill.id, objekt, autobredde) : velgObjekt(ill.id, truffet?.id ?? null),
@@ -47,6 +52,8 @@ export function tegn(
       const objekt = verktoy.lag(punkter, { ...grunnlag, laast });
       return objekt && leggTil(ill, objekt);
     },
+    sikt: sikt && ((punkter, laast) => sikt(punkter[0], siste(punkter), laast, ill)),
+    dekker: { id: grunnlag.id },
     ferdig: (vist) => {
       const objekt = finnMarkering(vist, grunnlag.id);
       sett(objekt, objekt?.type === 'tekstboks' && objekt.pekere.length > 0);
@@ -88,12 +95,20 @@ export function flyttObjekt(
   start: Punkt,
   varValgt: boolean,
 ): Gest {
+  const flyttet = (punkter: readonly [Punkt, ...Punkt[]], laast: boolean) => {
+    const til = laast ? laasRetning(start, siste(punkter)) : siste(punkter);
+    return plassertHer(reglerFor(objekt).flytt(objekt, til.x - start.x, til.y - start.y), ill);
+  };
   return {
-    vis: (punkter, laast) => {
-      const til = laast ? laasRetning(start, siste(punkter)) : siste(punkter);
-      const ny = reglerFor(objekt).flytt(objekt, til.x - start.x, til.y - start.y);
-      return medObjekt(ill, plassertHer(ny, ill));
-    },
+    vis: (punkter, laast) => medObjekt(ill, flyttet(punkter, laast)),
+    // En nummermarkør peker på ett punkt, også når den flyttes.
+    ...(objekt.type === 'kommentar' && {
+      sikt: (punkter, laast) => {
+        const ny = flyttet(punkter, laast);
+        return ny.type === 'kommentar' ? ny.punkt : objekt.punkt;
+      },
+      dekker: objekt,
+    }),
     ferdig: (vist) => {
       const ny = finnMarkering(vist, objekt.id);
       if (ny) lagre(redaktor, ill, ny);
@@ -120,15 +135,17 @@ export function draHaandtak(
       dispatch?.(tegneendring(state, ill.id, (naa) => naa, { haandtak: id }));
       return true;
     });
+  const regler = reglerFor(objekt);
+  const treffpunkt = (punkter: readonly [Punkt, ...Punkt[]]) =>
+    haandtak.id === NY_PEKER ? siste(punkter) : pluss(siste(punkter), dx, dy);
   return {
     vis: (punkter, laast) => {
-      const til = pluss(
-        siste(punkter),
-        haandtak.id === NY_PEKER ? 0 : dx,
-        haandtak.id === NY_PEKER ? 0 : dy,
-      );
-      const ny = reglerFor(objekt).dra(objekt, haandtak.id, til, laast, omgivelser);
+      const ny = regler.dra(objekt, haandtak.id, treffpunkt(punkter), laast, omgivelser);
       return medObjekt(ill, plassertHer(ny, ill));
+    },
+    sikt: (punkter, laast) => {
+      const til = treffpunkt(punkter);
+      return regler.sikt?.(objekt, haandtak.id, til, laast, omgivelser) ?? til;
     },
     ferdig: (vist) => {
       const ny = finnMarkering(vist, objekt.id);

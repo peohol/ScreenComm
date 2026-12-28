@@ -100,10 +100,12 @@ export function Kontekstmeny({
     const { selection } = v.state;
     const valgt = selection instanceof NodeSelection ? v.nodeDOM(selection.from) : null;
     const mal = valgt instanceof Element ? valgt : v.dom;
+    // Menyen legges ved markeringen som er valgt, eller i den store flaten når den dekker bildet.
+    const ved = mal.querySelector('.objekt[data-valgt], .storflateknapper') ?? mal;
     const grupper = finn(mal, true);
     if (!grupper) return false;
     const { left: x, top: y, bottom } = v.coordsAtPos(selection.from);
-    const anker = valgt instanceof Element ? valgt : { x, y, bredde: 0, hoyde: bottom - y };
+    const anker = valgt instanceof Element ? ved : { x, y, bredde: 0, hoyde: bottom - y };
     settApen({ grupper, anker, tastatur: true, doc: redaktor.tilstand.doc });
     return true;
   });

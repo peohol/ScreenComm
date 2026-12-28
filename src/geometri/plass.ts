@@ -26,6 +26,17 @@ export interface Illustrasjonsplass {
   storsteBredde: number;
 }
 
+/** Bildeutsnittet og alt synlig som stikker utenfor det, i kildepiksler. */
+export const illustrasjonsramme = (
+  { beskjaering, objekter, kommentarer }: Illustrasjon,
+  markorradius: number,
+): Rekt =>
+  union([
+    beskjaering,
+    ...objekter.map((o) => synligOmfang(o, beskjaering)).filter((r) => r !== null),
+    ...kommentarer.map((k) => utvid({ ...k.punkt, bredde: 0, hoyde: 0 }, markorradius)),
+  ]);
+
 /**
  * Plassen en illustrasjon tar på arket. Den holdes alltid hel og krympes proporsjonalt når den
  * ikke får plass i `maks`. Kall med resultatet fra `synlighet`, ikke rådokumentet. `flate` er hele
@@ -43,11 +54,7 @@ export function illustrasjonsplass(
   const uten = skalaI(maks);
   const markorradius = MARKORRADIUS / uten;
 
-  const ramme = union([
-    beskjaering,
-    ...synlig.objekter.map((o) => synligOmfang(o, beskjaering)).filter((r) => r !== null),
-    ...synlig.kommentarer.map((k) => utvid({ ...k.punkt, bredde: 0, hoyde: 0 }, markorradius)),
-  ]);
+  const ramme = illustrasjonsramme(synlig, markorradius);
   const skala = Math.min(uten, maks.bredde / ramme.bredde, maks.hoyde / ramme.hoyde);
   return {
     ramme,

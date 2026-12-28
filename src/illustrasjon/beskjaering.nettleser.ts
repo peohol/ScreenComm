@@ -1,17 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { Illustrasjon, Objekt } from '../dokument/skjema';
-import type { Redaktor } from '../redigering/redaktor';
 import { lesPng } from '../test/nettleser';
-import { apne, bildet, dra, settZoom } from '../test/tegning';
+import { apne, bildet, dra, settZoom, startBeskjaering } from '../test/tegning';
 import { testdokument } from '../test/testdokument';
-
-const startBeskjaering = (page: Page) =>
-  page.evaluate(async () => {
-    const { vekslBeskjaering } = await import(
-      /* @vite-ignore */ '/src/illustrasjon/beskjaering/handlinger.ts' as string
-    );
-    (window as unknown as { redaktor: Redaktor }).redaktor.utfor(vekslBeskjaering);
-  });
 
 const UTSNITT = { x: 200, y: 100, bredde: 1200, hoyde: 700 };
 

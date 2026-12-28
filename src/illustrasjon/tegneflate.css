@@ -33,6 +33,10 @@
   overflow: visible;
 }
 
+[data-piksler] {
+  image-rendering: pixelated;
+}
+
 .objekt,
 .haandtak {
   position: absolute;
@@ -72,7 +76,7 @@
   );
 }
 
-.tegning .svak {
+:is(.tegning, .lupe) .svak {
   opacity: 0.4;
 }
 
@@ -116,12 +120,18 @@
   place-items: center;
   inline-size: var(--maal);
   block-size: var(--maal);
-  translate: -50% -50%;
+  /* Klikkflaten går ikke lenger inn i objektet enn en fjerdedel av bredden det vises med. */
+  --skyv-x: calc(var(--ut-x, 0) * max(0px, var(--maal) / 2 - var(--vist-bredde, 1000px) / 4));
+  --skyv-y: calc(var(--ut-y, 0) * max(0px, var(--maal) / 2 - var(--vist-hoyde, 1000px) / 4));
+  translate: calc(-50% + var(--skyv-x)) calc(-50% + var(--skyv-y));
   touch-action: none;
 }
 
 .haandtak::before {
   content: "";
+  /* Merket kan nå midten av en svært liten markering. Der skal den kunne flyttes. */
+  pointer-events: none;
+  translate: calc(-1 * var(--skyv-x)) calc(-1 * var(--skyv-y));
   box-sizing: border-box;
   inline-size: calc(var(--handtak) / var(--visningszoom, 1));
   block-size: calc(var(--handtak) / var(--visningszoom, 1));
@@ -206,4 +216,54 @@
 .tekstfelt::placeholder {
   color: inherit;
   opacity: 0.55;
+}
+
+/* Lupen ligger i topplaget og flyttes med translate. Midten av siktekorset er punktet som
+   registreres. Størrelsen må stemme med DIAMETER i Lupe.tsx. */
+.lupe {
+  position: fixed;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  inline-size: 152px;
+  block-size: 152px;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ark);
+  box-shadow:
+    0 0 0 3px var(--ark),
+    0 0 0 4.5px var(--blekk),
+    0 8px 28px #12332d59;
+  pointer-events: none;
+
+  & > svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  /* Siktekorset: mørk strek med lys kant, så det synes på alle bilder. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(var(--blekk) 0 0) center / 1px 100% no-repeat,
+      linear-gradient(var(--blekk) 0 0) center / 100% 1px no-repeat,
+      linear-gradient(#ffffffd9 0 0) center / 3px 100% no-repeat,
+      linear-gradient(#ffffffd9 0 0) center / 100% 3px no-repeat;
+    mask: radial-gradient(circle, transparent 7px, #000 7.5px);
+  }
+
+  /* Prikken i midten, som i ikonet. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 2px);
+    border-radius: 50%;
+    background: var(--pek);
+    box-shadow: 0 0 0 1px var(--ark);
+  }
 }

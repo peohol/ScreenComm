@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal, type Ombryting } from '../gjengivelse/ombryting';
-import { Bildeplass } from '../illustrasjon/Bildeplass';
 import type { Festelager } from '../illustrasjon/visning';
 import { type Modus, type Visningsvalg, visning } from '../kommandoer/visning';
 import { ARKLUFT } from '../redigering/avledet';
@@ -17,8 +16,7 @@ import { dokumentcss } from '../redigering/dokumentcss';
 import type { Redaktor } from '../redigering/redaktor';
 import { Oppfordring } from './Oppfordring';
 import './skriveflate.css';
-import { Drahandtak } from './bilder/Drahandtak';
-import { Kommentarliste } from './kommentarer/Kommentarliste';
+import { Bilde } from './bilder/Bilde';
 
 const PIKSLER_PER_PUNKT = 96 / 72;
 const STAENDE = arkmaal('staende');
@@ -105,6 +103,7 @@ export function Skriveflate({
       ref={bord}
       className="skrivebord"
       data-modus={modus}
+      data-synsfelt=""
       data-smal={flate < STAENDE.bredde || undefined}
       onPointerDown={(e) => settMarkorFraMargen(e, redaktor)}
     >
@@ -158,11 +157,7 @@ export function Skriveflate({
         if (data?.type !== 'illustrasjon' || !plass) return null;
         const navn = `Bilde ${nummerering.bilder.get(id)}`;
         return createPortal(
-          <>
-            <Drahandtak id={id} redaktor={redaktor} />
-            <Bildeplass {...{ data, plass, navn, redaktor, bildeadresse }} />
-            <Kommentarliste {...{ data, blokk, redaktor }} />
-          </>,
+          <Bilde {...{ data, blokk, plass, navn, redaktor, bildeadresse }} visningszoom={zoom} />,
           sted,
           id,
         );

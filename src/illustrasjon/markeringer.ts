@@ -39,7 +39,7 @@ export const medObjekt = (ill: Illustrasjon, ny: Markering): Illustrasjon =>
     ? { ...ill, kommentarer: byttUt(ill.kommentarer, tilKommentar(ny)) }
     : { ...ill, objekter: byttUt(ill.objekter, ny) };
 
-export const uten = (ill: Illustrasjon, { id }: Markering): Illustrasjon => ({
+export const uten = (ill: Illustrasjon, { id }: Pick<Markering, 'id'>): Illustrasjon => ({
   ...ill,
   objekter: ill.objekter.filter((o) => o.id !== id),
   kommentarer: ill.kommentarer.filter((k) => k.id !== id),
