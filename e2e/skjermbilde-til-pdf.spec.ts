@@ -1,23 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page, test } from '@playwright/test';
-import { lesPdf } from '../src/test/nettleser';
-
-/** Legger et skjermbilde på utklippstavlen slik nettleseren gjør det, og limer inn. */
-const limInnBilde = (page: Page, bredde: number, hoyde: number) =>
-  page.evaluate(
-    async ([bredde, hoyde]) => {
-      const flate = new OffscreenCanvas(bredde, hoyde);
-      const ctx = flate.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      ctx.fillStyle = '#336699';
-      ctx.fillRect(0, 0, bredde, hoyde);
-      const data = new DataTransfer();
-      data.items.add(new File([await flate.convertToBlob()], 'image.png', { type: 'image/png' }));
-      document.activeElement?.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-      );
-    },
-    [bredde, hoyde] as const,
-  );
+import { expect, test } from '@playwright/test';
+import { lesPdf, limInnBilde } from '../src/test/nettleser';
 
 test('fra blankt ark til gjenåpnet PDF, uten mus og uten oppsett', async ({ page }) => {
   await page.goto('/');

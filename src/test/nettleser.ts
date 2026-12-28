@@ -84,3 +84,20 @@ export async function lesPdf(data: Uint8Array): Promise<LestSide[]> {
   }
   return sider;
 }
+
+/** Legger et skjermbilde på utklippstavlen slik nettleseren gjør det, og limer inn. */
+export const limInnBilde = (page: Page, bredde: number, hoyde: number, farge = '#336699') =>
+  page.evaluate(
+    async ([bredde, hoyde, farge]) => {
+      const flate = new OffscreenCanvas(bredde, hoyde);
+      const ctx = flate.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      ctx.fillStyle = farge;
+      ctx.fillRect(0, 0, bredde, hoyde);
+      const data = new DataTransfer();
+      data.items.add(new File([await flate.convertToBlob()], 'image.png', { type: 'image/png' }));
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    },
+    [bredde, hoyde, farge] as const,
+  );
