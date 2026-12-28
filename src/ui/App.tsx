@@ -1,3 +1,4 @@
+import { NodeSelection } from 'prosemirror-state';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { lastFonter } from '../gjengivelse/lastfonter';
@@ -6,6 +7,7 @@ import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
+import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
 import { Eksportknapp } from './deling/Eksportknapp';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
 import { Dokumentlinje } from './dokumenter/Dokumentlinje';
@@ -33,6 +35,12 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
     okt.aktivt(),
   );
   return { maaler, fester, redaktor };
+}
+
+function valgtIllustrasjon({ tilstand: { selection } }: Redaktor): string | null {
+  return selection instanceof NodeSelection && erIllustrasjon(selection.node)
+    ? illustrasjonI(selection.node).id
+    : null;
 }
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
@@ -75,6 +83,7 @@ function Arbeid({
               dokument={() => okt.aktivt()}
               hentOriginal={(id) => okt.hentOriginal(id)}
               maaler={maaler}
+              valgtIllustrasjon={() => valgtIllustrasjon(redaktor)}
             />
           </div>
         </div>

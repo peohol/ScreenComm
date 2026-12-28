@@ -19,8 +19,11 @@ export function visningstittel(dokument: Pick<Dokument, 'tittel' | 'blokker'>): 
   return UTEN_TITTEL;
 }
 
-/** Gyldig filnavn på Windows, macOS og Linux. Norske tegn beholdes. */
-export function filnavn(tittel: string, endelse: string): string {
+/**
+ * Gyldig filnavn på Windows, macOS og Linux. Norske tegn beholdes. `tillegg` skiller filer fra samme
+ * dokument, og blir med også når tittelen må kortes ned.
+ */
+export function filnavn(tittel: string, endelse: string, tillegg = ''): string {
   const rent = tittel
     .normalize('NFC')
     .replace(/[\p{Cc}\p{Cf}<>:"/\\|?*]+/gu, ' ')
@@ -28,5 +31,5 @@ export function filnavn(tittel: string, endelse: string): string {
     .slice(0, 100)
     .replace(/^[. ]+|[. …]+$/g, '');
   const reservert = /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(rent);
-  return `${rent && !reservert ? rent : UTEN_TITTEL}.${endelse}`;
+  return `${rent && !reservert ? rent : UTEN_TITTEL}${tillegg}.${endelse}`;
 }
