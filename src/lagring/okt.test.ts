@@ -1,0 +1,221 @@
+import { IDBFactory } from 'fake-indexeddb';
+import 'fake-indexeddb/auto';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { Blokk, Dokument } from '../dokument/skjema';
+import { lagArbeidsfil } from './arbeidsfil';
+import { Lagringsfeil } from './feil';
+import { Lager } from './lager';
+import { IkkeLagret, Okt } from './okt';
+import { avsnitt, bildeblokk, kart, medBlokker, proveBilde } from './proveutstyr';
+
+/** Som et lite nettleserminne, delt mellom faner. */
+function nettleserlager(): Storage {
+  const data = new Map<string, string>();
+  return {
+    getItem: (n: string) => data.get(n) ?? null,
+    setItem: (n: string, v: string) => void data.set(n, v),
+  } as Storage;
+}
+
+/** En fane med en redigering som bare holder på innholdet. */
+function fane() {
+  const lager = new Lager();
+  const okt = new Okt(lager, proveBilde);
+  let vist: Dokument | null = null;
+  okt.koble({
+    les: () => vist as Dokument,
+    vis: (dokument) => {
+      vist = dokument;
+    },
+  });
+  return {
+    okt,
+    lager,
+    skriv(...blokker: Blokk[]) {
+      vist = { ...(vist as Dokument), blokker };
+      okt.endret();
+    },
+    innhold: () => vist?.blokker,
+    status: () => {
+      const { status } = okt.tilstand();
+      return status.type === 'feil' ? status.feil.arsak : status.type;
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  globalThis.indexedDB = new IDBFactory();
+  vi.stubGlobal('localStorage', nettleserlager());
+  vi.stubGlobal('sessionStorage', undefined);
+});
+
+it('lagrer av seg selv etter en pause, og fortsetter samme sted ved retur', async () => {
+  const f = fane();
+  await f.okt.start();
+  expect(f.status()).toBe('urort');
+  f.skriv(avsnitt('Hei'));
+  expect(f.status()).toBe('lagrer');
+  await vi.waitFor(() => expect(f.status()).toBe('lagret'));
+
+  const retur = fane();
+  await retur.okt.start();
+  expect(retur.innhold()).toEqual([avsnitt('Hei')]);
+  expect(retur.status()).toBe('lagret');
+});
+
+it('sier ikke «lagret» før det siste som ble skrevet, er med', async () => {
+  const f = fane();
+  f.skriv(avsnitt('a'));
+  const lagring = f.okt.lagreNa();
+  f.skriv(avsnitt('ab'));
+  await lagring;
+  expect(f.status()).toBe('lagrer');
+  expect(f.okt.altErLagret).toBe(false);
+  await vi.waitFor(() => expect(f.status()).toBe('lagret'));
+  expect((await f.lager.hent(f.okt.tilstand().id))?.dokument.blokker).toEqual([avsnitt('ab')]);
+});
+
+it('beholder arbeidet ved feil, bytter ikke dokument, og lagrer når det går igjen', async () => {
+  const f = fane();
+  const lagre = vi.spyOn(f.lager, 'lagre').mockRejectedValue(new Lagringsfeil('full'));
+  f.skriv(avsnitt('viktig'));
+  await f.okt.lagreNa();
+  expect(f.status()).toBe('full');
+  await expect(f.okt.nytt()).rejects.toThrow(IkkeLagret);
+  const raske = await Promise.allSettled([f.okt.nytt(), f.okt.nytt()]);
+  expect(raske.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+  expect(f.innhold()).toEqual([avsnitt('viktig')]);
+  expect((await f.okt.lagArbeidsfil()).navn).toBe('viktig.screencomm');
+
+  lagre.mockRestore();
+  expect(await f.okt.lagreNa()).toBe(true);
+  expect(f.status()).toBe('lagret');
+});
+
+it('et bilde uten støtte i lageret kan likevel lastes ned i arbeidsfilen', async () => {
+  const f = fane();
+  vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+    throw new DOMException('sperret', 'SecurityError');
+  });
+  await f.okt.start();
+  expect(f.status()).toBe('utilgjengelig');
+  const bilde = await f.okt.leggTilBilde(new Blob(['skjermbilde']));
+  f.skriv(bildeblokk(bilde));
+  const { fil } = await f.okt.lagArbeidsfil();
+
+  vi.restoreAllMocks();
+  const g = fane();
+  await g.okt.importer(fil);
+  expect(g.status()).toBe('lagret');
+  expect(await (await g.okt.hentBilde(bilde.id))?.blob.text()).toBe('skjermbilde');
+});
+
+it('to faner: den ene følger med når den ikke har egne endringer', async () => {
+  const f = fane();
+  f.skriv(avsnitt('en'));
+  await f.okt.lagreNa();
+  const g = fane();
+  await g.okt.start();
+  g.skriv(avsnitt('to'));
+  await g.okt.lagreNa();
+  await vi.waitFor(() => expect(f.innhold()).toEqual([avsnitt('to')]));
+  f.skriv(avsnitt('tre'));
+  await f.okt.lagreNa();
+  expect(f.status()).toBe('lagret');
+});
+
+it('to faner med hver sine endringer: ingen overskriver den andre', async () => {
+  const f = fane();
+  f.skriv(avsnitt('felles'));
+  await f.okt.lagreNa();
+  const g = fane();
+  await g.okt.start();
+  f.skriv(avsnitt('fra f'));
+  g.skriv(avsnitt('fra g'));
+  await g.okt.lagreNa();
+  await f.okt.lagreNa();
+  expect(f.status()).toBe('konflikt');
+  f.skriv(avsnitt('mer fra f'));
+  expect(await f.okt.lagreNa()).toBe(false);
+  expect(f.status()).toBe('konflikt');
+
+  await f.okt.beholdBegge();
+  expect(f.status()).toBe('lagret');
+  const lagret = await Promise.all(
+    (await f.lager.liste()).map(async ({ id }) => (await f.lager.hent(id))?.dokument),
+  );
+  expect(lagret.map((d) => d?.blokker)).toEqual(
+    expect.arrayContaining([[avsnitt('fra g')], [avsnitt('mer fra f')]]),
+  );
+  expect(g.innhold()).toEqual([avsnitt('fra g')]);
+});
+
+it('konflikt kan løses med den andre versjonen', async () => {
+  const f = fane();
+  f.skriv(avsnitt('felles'));
+  await f.okt.lagreNa();
+  const g = fane();
+  await g.okt.start();
+  f.skriv(avsnitt('fra f'));
+  g.skriv(avsnitt('fra g'));
+  await g.okt.lagreNa();
+  await f.okt.lagreNa();
+  await f.okt.brukDenAndre();
+  expect(f.innhold()).toEqual([avsnitt('fra g')]);
+  expect(f.status()).toBe('lagret');
+});
+
+it('rask veksling: siste valg gjelder, og det som skrives imens, havner i riktig dokument', async () => {
+  const f = fane();
+  const x = medBlokker(avsnitt('x'));
+  const y = medBlokker(avsnitt('y'));
+  await f.lager.lagre(x, kart());
+  await f.lager.lagre(y, kart());
+  f.skriv(avsnitt('opprinnelig'));
+  const { id } = f.okt.tilstand();
+  const hent = f.lager.hent.bind(f.lager);
+  vi.spyOn(f.lager, 'hent').mockImplementation(async (hentes) => {
+    await new Promise((ja) => setTimeout(ja, hentes === x.id ? 60 : 20));
+    return hent(hentes);
+  });
+  const bytter = [f.okt.apne(x.id), f.okt.apne(y.id)];
+  f.skriv(avsnitt('skrevet imens'));
+  await Promise.all(bytter);
+  expect(f.innhold()).toEqual([avsnitt('y')]);
+  expect((await hent(id))?.dokument.blokker).toEqual([avsnitt('skrevet imens')]);
+  expect((await hent(x.id))?.dokument.blokker).toEqual([avsnitt('x')]);
+});
+
+it('import blir et nytt dokument, også når det samme finnes fra før', async () => {
+  const f = fane();
+  const a = await proveBilde('a');
+  const original = medBlokker(bildeblokk(a));
+  await f.lager.lagre(original, kart(a));
+  await f.okt.importer(await lagArbeidsfil(original, async () => a));
+  expect(f.okt.tilstand().id).not.toBe(original.id);
+  expect(await f.lager.liste()).toHaveLength(2);
+});
+
+it('sletter det åpne dokumentet med siste endring, slik at angring gir alt tilbake', async () => {
+  const f = fane();
+  f.skriv(avsnitt('siste ord'));
+  const { id } = f.okt.tilstand();
+  await f.okt.slett(id);
+  expect(f.okt.tilstand().id).not.toBe(id);
+  await f.lager.gjenopprett(id);
+  await f.okt.apne(id);
+  expect(f.innhold()).toEqual([avsnitt('siste ord')]);
+});
+
+it('en ugyldig endring lagres ikke, og angring løser det', async () => {
+  const f = fane();
+  f.skriv(avsnitt('gyldig'));
+  await f.okt.lagreNa();
+  f.okt.settTittel('x'.repeat(501));
+  await f.okt.lagreNa();
+  expect(f.status()).toBe('ugyldig');
+  f.okt.settTittel('kort');
+  await vi.waitFor(() => expect(f.status()).toBe('lagret'));
+  expect((await f.lager.hent(f.okt.tilstand().id))?.dokument.tittel).toBe('kort');
+});

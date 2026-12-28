@@ -1,0 +1,313 @@
+/* Dokumentmeny, tittel, lagringsstatus og varsel. Retningslinjer: docs/design.md. */
+
+.dokumentlinje {
+  display: flex;
+  align-items: center;
+  gap: var(--luft-2);
+  min-inline-size: 0;
+  font: var(--vekt-vanlig) var(--tekst-s) / var(--linje-ui) var(--skrift-ui);
+  color: var(--blekk);
+}
+
+.dokumentlinje,
+.varsel {
+  & button {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: background-color var(--tid-rask);
+  }
+
+  & :is(button, input, summary):focus-visible {
+    outline: 2px solid var(--fokus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--fokus-luft);
+  }
+
+  & .knapp {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--knapp);
+    block-size: var(--knapp);
+    padding: 0;
+    border-radius: var(--hjorne-m);
+  }
+
+  & .knapp[aria-expanded="true"] {
+    background: var(--trykket);
+  }
+}
+
+.dokumentlinje button:hover {
+  background: var(--peker-over);
+}
+
+.dokumentlinje button:active {
+  background: var(--trykket);
+}
+
+.dokumentlinje .tittel {
+  field-sizing: content;
+  min-inline-size: 5rem;
+  max-inline-size: min(22rem, 40vw);
+  block-size: var(--knapp);
+  padding-inline: var(--luft-3);
+  border: 0;
+  border-radius: var(--hjorne-m);
+  background: none;
+  font: inherit;
+  font-weight: var(--vekt-middels);
+  color: inherit;
+  text-overflow: ellipsis;
+
+  &::placeholder {
+    color: var(--blekk-dempet);
+    opacity: 1;
+  }
+
+  &:hover {
+    background: var(--peker-over);
+  }
+
+  &:focus {
+    background: var(--ark);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Mindre skrift får iOS til å zoome inn på feltet. */
+  .dokumentlinje .tittel {
+    font-size: 1rem;
+  }
+}
+
+.lagringsstatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--luft-2);
+  color: var(--blekk-dempet);
+  white-space: nowrap;
+
+  /* Samme bredde i alle tilstander, så det ikke rykker når det lagres. */
+  & > span:last-child {
+    min-inline-size: 4.5rem;
+  }
+
+  &[data-status="feil"] {
+    color: var(--feil);
+    font-weight: var(--vekt-middels);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lagringsstatus[data-status="lagrer"] svg {
+    animation: dokument-lagrer 1s linear infinite;
+  }
+}
+
+@keyframes dokument-lagrer {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.dokumentmeny {
+  position: fixed;
+  inset: calc(var(--topp, 0px) + var(--luft-2)) auto auto var(--venstre, 0px);
+  inline-size: min(21rem, 100vw - 2 * var(--luft-4));
+  max-block-size: calc(100dvh - var(--topp, 0px) - var(--luft-6));
+  margin: 0;
+  padding: var(--luft-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--hjorne-l);
+  background: var(--flate);
+  color: var(--blekk);
+  box-shadow: var(--skygge-meny);
+
+  &:popover-open {
+    transition:
+      opacity var(--tid-rolig) var(--kurve-inn),
+      translate var(--tid-rolig) var(--kurve-inn);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.25rem;
+    }
+  }
+
+  & p {
+    margin: 0;
+    padding: var(--luft-3) var(--luft-4);
+    font-size: var(--tekst-xs);
+    color: var(--blekk-dempet);
+  }
+}
+
+.menyvalg {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--luft-4);
+  inline-size: 100%;
+  min-block-size: var(--knapp);
+  padding: var(--luft-3) var(--luft-4);
+  border-radius: var(--hjorne-m);
+  text-align: start;
+
+  &:not(:has(small)) {
+    align-items: center;
+  }
+
+  & small {
+    display: block;
+    font-size: var(--tekst-xs);
+    color: var(--blekk-dempet);
+  }
+}
+
+.dokumentliste {
+  margin: var(--luft-2) 0 0;
+  padding: var(--luft-2) 0 0;
+  border-block-start: 1px solid var(--strek);
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: var(--luft-1);
+    min-block-size: var(--knapp);
+    padding-inline-start: var(--luft-4);
+  }
+
+  & li:has(.dokumentvalg) {
+    padding-inline-start: 0;
+  }
+}
+
+.dokumentvalg {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--luft-4);
+  min-inline-size: 0;
+  min-block-size: var(--knapp);
+  padding: 0 var(--luft-4);
+  border-radius: var(--hjorne-m);
+  text-align: start;
+
+  &[aria-current] {
+    background: var(--valgt);
+    box-shadow: inset 0 -2px var(--valgt-merke);
+  }
+}
+
+.dokumentnavn {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.dempet {
+    color: var(--blekk-dempet);
+  }
+}
+
+.opplysninger {
+  display: flex;
+  gap: var(--luft-4);
+  font-size: var(--tekst-xs);
+  color: var(--blekk-dempet);
+  white-space: nowrap;
+}
+
+.tekstknapp {
+  flex: none;
+  min-block-size: calc(var(--knapp) - var(--luft-2));
+  padding-inline: var(--luft-3);
+  border-radius: var(--hjorne-m);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &.fare {
+    color: var(--feil);
+  }
+}
+
+.papirkurv {
+  margin-block-start: var(--luft-2);
+  border-block-start: 1px solid var(--strek);
+
+  & summary {
+    padding: var(--luft-3) var(--luft-4);
+    border-radius: var(--hjorne-m);
+    color: var(--blekk-dempet);
+    cursor: pointer;
+  }
+
+  & .dokumentliste {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.dokumentmeny .lagringssted {
+  margin-block-start: var(--luft-2);
+  border-block-start: 1px solid var(--strek);
+}
+
+.varsel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--luft-3) var(--luft-4);
+  padding: var(--luft-3) var(--luft-5);
+  background: var(--feil-flate);
+  color: var(--feil);
+  font: var(--vekt-vanlig) var(--tekst-s) / var(--linje-ui) var(--skrift-ui);
+
+  & p {
+    flex: 1 1 16rem;
+    margin: 0;
+  }
+}
+
+.varselvalg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--luft-3);
+
+  & button:not(.knapp) {
+    min-block-size: var(--knapp);
+    padding-inline: var(--luft-5);
+    border: 1px solid currentcolor;
+    border-radius: var(--hjorne-m);
+    font-weight: var(--vekt-middels);
+  }
+
+  & button:hover {
+    background: var(--ark);
+  }
+}
+
+@media (max-width: 40rem) {
+  .dokumentmeny {
+    inset-inline: var(--luft-4);
+    inline-size: auto;
+  }
+
+  /* Ikonet sier nok når alt er i orden. Feil forklares i varselet. */
+  .lagringsstatus > span:last-child {
+    display: none;
+  }
+}
