@@ -27,14 +27,13 @@
   & > header {
     grid-area: topp;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--luft-5);
     padding: var(--luft-4) var(--luft-4) var(--luft-4) var(--luft-6);
     border-block-end: 1px solid var(--strek);
 
     & .knapp {
       margin-inline-start: auto;
-      align-self: center;
     }
   }
 
@@ -138,6 +137,10 @@
     vertical-align: -0.2em;
   }
 
+  & [role="status"]:empty {
+    margin-block-end: calc(-1 * var(--luft-4));
+  }
+
   & .eksport-feil {
     padding: var(--luft-4) var(--luft-5);
     border-radius: var(--hjorne-m);
@@ -147,6 +150,7 @@
 }
 
 .hovedknapp {
+  --ikon-pek: var(--pek-lys);
   display: flex;
   align-items: center;
   justify-content: center;

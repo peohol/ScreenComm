@@ -1,4 +1,5 @@
 import { nummerer } from '../dokument/nummerering';
+import { snitt } from '../dokument/rekt';
 import type { Blokk, Illustrasjon, Objekttype } from '../dokument/skjema';
 import { synligeIllustrasjoner } from '../geometri/innhold';
 import type { Skjultarsak } from '../geometri/synlighet';
@@ -20,7 +21,7 @@ export interface Utelatelse {
   illustrasjonId: string;
   bildenummer: number;
   beskaaret: boolean;
-  /** Antall sladdede områder, også dem som er tegnet på en annen visning av samme bilde. */
+  /** Antall sladdede områder i utsnittet, også dem som er tegnet på en annen visning av samme bilde. */
   sladder: number;
   skjult: Skjultdel[];
 }
@@ -35,7 +36,7 @@ export function utelatelser(blokker: readonly Blokk[]): Utelatelse[] {
     const { synlig, skjult } = synlighet;
     const { beskjaering: b, kildestorrelse: k } = blokk;
     const beskaaret = b.x > 0 || b.y > 0 || b.bredde < k.bredde || b.hoyde < k.hoyde;
-    const sladder = synlig.objekter.filter((o) => o.type === 'sladd').length;
+    const sladder = synlig.objekter.filter((o) => o.type === 'sladd' && snitt(o.rekt, b)).length;
     if (!beskaaret && sladder === 0 && skjult.size === 0) return [];
 
     const igjen = new Set(synlig.objekter.map((o) => o.id.replace(/:\d+$/, '')));
