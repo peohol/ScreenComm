@@ -14,6 +14,7 @@ import { nyId, nyIllustrasjon } from '../dokument/lag';
 import type { Illustrasjon, Storrelse } from '../dokument/skjema';
 import { sladderPerBilde } from '../geometri/synlighet';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { angrevern } from './angrevern';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { taImotFiler } from './filmottak';
 import { flyttIllustrasjon, unikeIder } from './flytting';
@@ -87,6 +88,7 @@ export class Redaktor {
           return true;
         }),
       }),
+      angrevern,
       history(),
       angretrinn,
       plassholdere,

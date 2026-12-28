@@ -1,5 +1,7 @@
 import { redo, undo } from 'prosemirror-history';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
+import { skriftstabel } from '../gjengivelse/fonter';
+import { TABULATOR } from '../gjengivelse/linjer';
 import { TEKSTBOKSLUFT, tekstboksoppsett } from '../gjengivelse/tekstboks';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { fortsettUnder } from '../redigering/innsetting';
@@ -76,7 +78,8 @@ export function Tekstfelt({
         width: cqw(boks.rekt.bredde),
         height: cqw(boks.rekt.hoyde),
         padding: `${cqw(TEKSTBOKSLUFT.y * boks.skriftstorrelse)} ${cqw(TEKSTBOKSLUFT.x * boks.skriftstorrelse)}`,
-        fontFamily: `"${skrift.familie}"`,
+        fontFamily: skriftstabel(skrift.familie),
+        tabSize: `${TABULATOR}em`,
         fontWeight: skrift.vekt,
         fontSize: cqw(skrift.storrelse),
         lineHeight: linjehoyde / skrift.storrelse,

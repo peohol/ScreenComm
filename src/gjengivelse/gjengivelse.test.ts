@@ -20,7 +20,7 @@ const skrift: Skrift = {
 // JetBrains Mono: alle tegn er 600 av 1000 enheter brede, altså 6 punkt i størrelse 10.
 const TEGN = 6;
 const linjer = (tekst: string, antallTegn: number) =>
-  brytLinjer([{ tekst, skrift }], antallTegn * TEGN, testmaaler).map((l) =>
+  brytLinjer([{ tekst, skrift }], antallTegn * TEGN, testmaaler, skrift.storrelse).map((l) =>
     l.biter.map((b) => b.tekst).join(''),
   );
 
@@ -36,8 +36,20 @@ describe('linjebryting', () => {
     ['for lange ord deles', 'abcdefgh', 3, ['abc', 'def', 'gh']],
     ['linjeskift og tomme linjer beholdes', 'a\n\nb', 5, ['a', '', 'b']],
     ['tom tekst er én linje', '', 5, ['']],
+    ['etter tabulator', 'aa\tbbbb', 6, ['aa\t', 'bbbb']],
+    // Uten nettleser regnes slike tegn som 10 punkt brede. 24 punkt rommer to.
+    ['mellom emoji og østasiatiske tegn', '😀😀漢字', 4, ['😀😀', '漢字']],
+    ['men ikke mellom slike tegn og skilletegn', '漢字!', 4, ['漢', '字!']],
+    ['sammensatte tegn deles aldri', 'aa👩‍💻', 2, ['aa', '👩‍💻']],
   ])('%s', (_, tekst, bredde, fasit) => {
     expect(linjer(tekst, bredde)).toEqual(fasit);
+  });
+
+  it('stopper tabulatoren for hvert fjerde tegn i kode', () => {
+    // Stopp ved 24, 48 … punkt. «ab» slutter på 12 og «abcd» på 24.
+    const x = (tekst: string) =>
+      brytLinjer([{ tekst, skrift }], 1000, testmaaler, skrift.storrelse)[0]?.biter.at(-1)?.x;
+    expect(['\tx', 'ab\tx', 'abcd\tx', 'ab\t\tx'].map(x)).toEqual([24, 24, 48, 48]);
   });
 
   it('dekker hvert tegn nøyaktig én gang, også over stilskifter', () => {
@@ -48,7 +60,7 @@ describe('linjebryting', () => {
       }),
     );
     const samlet = stykker.map((s) => s.tekst).join('');
-    const ut = brytLinjer(stykker, 11 * TEGN, testmaaler);
+    const ut = brytLinjer(stykker, 11 * TEGN, testmaaler, skrift.storrelse);
     expect(ut.map((l) => samlet.slice(l.start, l.slutt)).join('')).toBe(samlet);
     expect(
       ut.every(
@@ -56,6 +68,26 @@ describe('linjebryting', () => {
           l.biter.map((b) => b.tekst).join('') === samlet.slice(l.start, l.slutt).replace('\n', ''),
       ),
     ).toBe(true);
+  });
+});
+
+describe('tegn som mangler i skriften', () => {
+  const lop = (tekst: string) => testmaaler.fonter.lop(tekst, skrift);
+  it('hentes fra appens andre skrifter, ellers fra maskinen, og blir aldri borte', () => {
+    expect(lop('a\tb')).toEqual([{ tekst: 'a b', snitt: 'JetBrainsMono-Regular' }]);
+    expect(lop('α ⇧ ✓ 👩‍💻')).toEqual([
+      { tekst: 'α ⇧ ', snitt: 'JetBrainsMono-Regular' },
+      { tekst: '✓', snitt: null },
+      { tekst: ' ', snitt: 'JetBrainsMono-Regular' },
+      { tekst: '👩‍💻', snitt: null },
+    ]);
+    expect(testmaaler.fonter.lop('⌘', { ...skrift, familie: 'Literata' })).toEqual([
+      { tekst: '⌘', snitt: 'JetBrainsMono-Regular' },
+    ]);
+  });
+  it('å av to deler blir én å, og usynlige tegn tar ingen plass', () => {
+    expect(lop('a\u030a')).toEqual([{ tekst: 'å', snitt: 'JetBrainsMono-Regular' }]);
+    expect(testmaaler.bredde('a\u200bb\u00ad', skrift)).toBe(2 * TEGN);
   });
 });
 

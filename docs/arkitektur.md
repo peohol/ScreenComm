@@ -47,7 +47,9 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. Verktøylinje, tastatur, menyer og huskede valg følger etter |
 | endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler, og `punkt` er ett punkt på arket i kildepiksler, for nye streker og skrift |
-| dele noe | `klargjorForDeling`, og tegn elementene i `Ombryting.ark` eller `tegnIllustrasjon`. Bilder hentes bare fra `Delingsgrunnlag.bilde` |
+| dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Nye formater får plass i `Eksportvindu` |
+| hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
+| vise dokumenttekst | `skriftstabel(familie)` som `font-family`, og `TABULATOR` som `tab-size` i em |
 
 ## Prøving
 
@@ -83,11 +85,13 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Bildet kan krympe litt.** Det gjør at overskriften over og kommentarene under kan stå på samme ark, men aldri til under 60 % av størrelsen det ellers ville hatt.
 
-**PDF med pdf-lib og fontkit.** `@cantoo/pdf-lib` er den vedlikeholdte utgaven av pdf-lib og trenger det vedlikeholdte `fontkit` for å bygge inn deler av en font. Vi skriver tekst, baner og bilder selv, fordi knipning, sperring og rå piksler da blir nøyaktig som i ombrytingen. Koden lastes først når brukeren eksporterer.
+**PDF med pdf-lib og fontkit.** `@cantoo/pdf-lib` er den vedlikeholdte utgaven av pdf-lib og trenger det vedlikeholdte `fontkit` for å bygge inn deler av en font. Vi skriver tekst, baner og bilder selv, fordi knipning, sperring og rå piksler da blir nøyaktig som i ombrytingen. Koden hentes i bakgrunnen etter oppstart.
+
+**Ingen tegn forsvinner.** Mangler skriften et tegn, letes det i Literata og JetBrains Mono, og deretter i maskinens egne skrifter, i samme rekkefølge på skjermen og i `Fontsett.lop`. Tegn fra maskinens skrifter, for eksempel emoji, måles på et lerret og blir små bilder i en egen PDF-skrift (Type 3). De ser derfor ut som på skjermen og kan fortsatt markeres og søkes i.
 
 **Bilder etter innhold.** En bildekilde har SHA-256 av filen som id. Samme skjermbilde lagres én gang, og en kilde kan aldri endres.
 
-**Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området. Eksportene får aldri tilgang til originalen. Feiler klargjøringen, stopper delingen.
+**Deling får nye bilder.** `deling` lager nye pikselbilder av bare det tillatte området, ett om gangen når de trengs. Eksportene får aldri tilgang til originalen. Har originalen andre mål enn dokumentet venter, eller feiler klargjøringen på annen måte, stopper delingen. Forhåndsvisningen og filen lages av samme `Delingsgrunnlag`, og `utelatelser` viser hva som fjernes, regnet ut med de samme synlighetsreglene.
 
 **Revisjon ved lagring.** Et dokument lagres bare når revisjonen i lageret er den samme som da det ble åpnet. Ellers har en annen fane lagret, og brukeren velger hva som skal skje. Har fanen ingen egne endringer, viser den det nyeste av seg selv.
 

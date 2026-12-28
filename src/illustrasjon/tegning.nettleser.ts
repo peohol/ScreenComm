@@ -271,6 +271,7 @@ test('skrivefeltet bryter linjene som den ferdige teksten', async ({ page }) => 
     'Knappen «Meld på» er for liten på mobil – og den flytter seg når feltet får fokus.',
     'Se på e-post-feltet: hvorfor står det 12.30-14.00, og ikke kl. 12.30–14.00?',
     'https://example.com/en/veldig/lang/adresse?med=parametre&og=mer AVATAR, To, Vi.',
+    'Ferdig ✓ og bra 👍 her:\tnavn\te-post\ttelefon ✓ men ikke\tadressen 🎉 under',
   ];
   for (const [i, bredde] of [300, 420, 555].entries()) {
     await dra(page, [

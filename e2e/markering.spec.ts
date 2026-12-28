@@ -36,7 +36,8 @@ test('lim inn, pek, skriv og gå videre til neste skjermbilde, og finn alt igjen
   await page.keyboard.press('Escape');
 
   const nedlasting = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Eksporter PDF' }).click();
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('button', { name: 'Last ned PDF' }).click();
   const sider = await lesPdf(new Uint8Array(await readFile(await (await nedlasting).path())));
   const tekst = sider.map((s) => s.tekst).join(' ');
   expect(tekst).toContain('Større knapp');
