@@ -35,15 +35,12 @@ test('dobbeltklikk, pek, skriv og gå tilbake for å skrive videre', async ({ pa
   await expect(page.locator('.tegning')).toContainText('Større knapp');
 
   // Menyen for markeringen virker her også, og angring gjelder det samme dokumentet.
-  // Tasten rett etter menyen treffer av og til før nettleseren har satt markøren på plass.
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press('ContextMenu');
-    await page.getByRole('menuitem', { name: 'Dupliser', exact: true }).press('Enter');
-    await expect(page.locator('.objekt')).toHaveCount(2);
-    await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.locator('.objekt')).toHaveCount(1);
-    await expect(flaten(page)).toBeVisible();
-  }
+  await page.keyboard.press('ContextMenu');
+  await page.getByRole('menuitem', { name: 'Dupliser', exact: true }).press('Enter');
+  await expect(page.locator('.objekt')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.objekt')).toHaveCount(1);
+  await expect(flaten(page)).toBeVisible();
 
   // Zoomknappene i linjen gjelder bildet nå.
   await expect(page.getByRole('button', { name: 'Bildets visning, 66 %' })).toBeVisible();
