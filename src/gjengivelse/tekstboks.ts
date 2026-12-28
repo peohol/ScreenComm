@@ -24,7 +24,7 @@ export function tekstboksoppsett(
   const storrelse = boks.skriftstorrelse;
   const skrift: Skrift = { familie, vekt, sperring, kursiv: false, storrelse };
   const bredde = Math.max(storrelse, boks.rekt.bredde - 2 * TEKSTBOKSLUFT.x * storrelse);
-  const linjer = brytLinjer([{ tekst: boks.tekst, skrift }], bredde, maaler);
+  const linjer = brytLinjer([{ tekst: boks.tekst, skrift }], bredde, maaler, storrelse);
   const hoydePerLinje = linjehoyde * storrelse;
   return {
     linjer,

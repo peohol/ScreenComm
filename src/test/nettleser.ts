@@ -1,21 +1,71 @@
+import { inflateSync } from 'node:zlib';
+import { PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import type { Page } from '@playwright/test';
 import { getDocument, OPS, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Dokument, Rekt } from '../dokument/skjema';
+import type { Provebilde } from './benk';
 
 const BENK = '/src/test/benk.tsx';
 
 /** Kjører eksporten i nettleseren og gir den ferdige filen tilbake til testen. */
-export async function lagTestPdf(page: Page, dokument: Dokument): Promise<Uint8Array> {
+export async function lagTestPdf(
+  page: Page,
+  dokument: Dokument,
+  bilde: Provebilde = 'rutenett',
+): Promise<Uint8Array> {
   await page.goto('/');
   const base64 = await page.evaluate(
-    async ([benk, dokument]) => {
+    async ([benk, dokument, bilde]) => {
       const { pdfAv } = await import(/* @vite-ignore */ benk);
-      const bytes: Uint8Array = await pdfAv(dokument);
+      const bytes: Uint8Array = await pdfAv(dokument, bilde);
       return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
     },
-    [BENK, dokument] as const,
+    [BENK, dokument, bilde] as const,
   );
   return new Uint8Array(Buffer.from(base64, 'base64'));
+}
+
+/** Fargene som finnes i forhåndsvisningen. */
+export async function lesVisning(
+  page: Page,
+  dokument: Dokument,
+  bilde: Provebilde,
+): Promise<string[]> {
+  await page.goto('/');
+  return page.evaluate(
+    async ([benk, dokument, bilde]) =>
+      (await import(/* @vite-ignore */ benk)).fargerIVisningen(dokument, bilde),
+    [BENK, dokument, bilde] as const,
+  );
+}
+
+/**
+ * Alle fargebilder som er lagret i PDF-en, også dem ingen side viser. Pakkes ut uten bruk av koden
+ * som skrev dem.
+ */
+export async function lesBildeobjekter(
+  data: Uint8Array,
+): Promise<{ bredde: number; hoyde: number; farger: Set<string> }[]> {
+  const pdf = await PDFDocument.load(data);
+  return pdf.context.enumerateIndirectObjects().flatMap(([, objekt]) => {
+    if (!(objekt instanceof PDFRawStream)) return [];
+    const felt = (navn: string) => objekt.dict.get(PDFName.of(navn))?.toString();
+    if (felt('Subtype') !== '/Image' || felt('ColorSpace') !== '/DeviceRGB') return [];
+    const [bredde, hoyde] = [Number(felt('Width')), Number(felt('Height'))];
+    const raa = inflateSync(objekt.getContents());
+    const rad = bredde * 3 + 1;
+    const farger = new Set<string>();
+    for (let y = 0; y < hoyde; y++) {
+      for (let i = 1; i < rad; i++) {
+        const over = y === 0 ? 0 : (raa[(y - 1) * rad + i] as number);
+        raa[y * rad + i] = (raa[y * rad + i] as number) + over;
+      }
+      for (let i = 1; i < rad; i += 3) {
+        farger.add(`#${raa.toString('hex', y * rad + i, y * rad + i + 3)}`);
+      }
+    }
+    return [{ bredde, hoyde, farger }];
+  });
 }
 
 /** Viser dokumentet i redigeringsflaten. Redaktøren ligger på `window.redaktor`. */
@@ -29,6 +79,21 @@ export async function visTestdokument(page: Page, dokument: Dokument): Promise<v
     [BENK, dokument] as const,
   );
   await page.locator('.dokument').waitFor();
+}
+
+/** Åpner eksportvinduet for dokumentet. */
+export async function visTesteksport(
+  page: Page,
+  dokument: Dokument,
+  bilde: Provebilde = 'rutenett',
+): Promise<void> {
+  await page.goto('/');
+  await page.evaluate(
+    async ([benk, dokument, bilde]) =>
+      (await import(/* @vite-ignore */ benk)).visEksport(dokument, bilde),
+    [BENK, dokument, bilde] as const,
+  );
+  await page.getByRole('dialog').waitFor();
 }
 
 export interface LestSide {

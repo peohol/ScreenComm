@@ -1,14 +1,17 @@
 import { createRoot } from 'react-dom/client';
 import '../design/fonter/fonter.css';
 import '../design/tokens.css';
+import '../design/ikoner/ikoner.css';
 import '../ui/app.css';
 import { klargjorForDeling } from '../deling/klargjoring';
+import { tegnArk } from '../deling/lerret';
 import { lagPdf } from '../deling/pdf';
 import type { Dokument } from '../dokument/skjema';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Festelager } from '../illustrasjon/visning';
 import { Redaktor } from '../redigering/redaktor';
+import { Eksportvindu } from '../ui/deling/Eksportvindu';
 import { Skriveflate } from '../ui/Skriveflate';
 import { TESTBILDE } from './testdokument';
 
@@ -30,13 +33,59 @@ export async function testbilde(): Promise<Blob> {
   return flate.convertToBlob();
 }
 
-export async function pdfAv(dokument: Dokument): Promise<Uint8Array> {
-  const fonter = await lastFonter();
-  const bilde = await testbilde();
-  return lagPdf(
-    await klargjorForDeling(dokument, async () => bilde, new Tekstmaaler(fonter)),
-    fonter,
-  );
+/** Farger og tekst som aldri skal kunne finnes igjen i noe som deles. */
+const HEMMELIG = { utenfor: '#c0ffee', sladdet: '#facade', metadata: 'HEMMELIG METADATA' };
+
+/** Hvitt mellom (200, 100) og (1400, 800), unntatt feltet som skal sladdes. PNG med kommentar. */
+async function hemmeligBilde(): Promise<Blob> {
+  const { bredde, hoyde } = TESTBILDE.storrelse;
+  const flate = new OffscreenCanvas(bredde, hoyde);
+  const ctx = flate.getContext('2d');
+  if (!ctx) throw new Error('Mangler lerret');
+  ctx.fillStyle = HEMMELIG.utenfor;
+  ctx.fillRect(0, 0, bredde, hoyde);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(200, 100, 1200, 700);
+  ctx.fillStyle = HEMMELIG.sladdet;
+  ctx.fillRect(300, 200, 400, 100);
+  // Lesere stopper ved slutten av bildet, så det som ligger etter, følger bare med filen.
+  return new Blob([await flate.convertToBlob(), HEMMELIG.metadata], { type: 'image/png' });
+}
+
+const PROVEBILDER = {
+  rutenett: testbilde,
+  hemmelig: hemmeligBilde,
+  'feil maal': async () => {
+    const flate = new OffscreenCanvas(900, 1600);
+    flate.getContext('2d');
+    return flate.convertToBlob();
+  },
+  skadet: async () => new Blob(['ikke et bilde'], { type: 'image/png' }),
+};
+export type Provebilde = keyof typeof PROVEBILDER;
+
+async function grunnlagFor(dokument: Dokument, bilde: Provebilde) {
+  const maaler = new Tekstmaaler(await lastFonter());
+  const original = await PROVEBILDER[bilde]();
+  return { maaler, grunnlag: klargjorForDeling(dokument, async () => original, maaler) };
+}
+
+export async function pdfAv(dokument: Dokument, bilde: Provebilde): Promise<Uint8Array> {
+  const { grunnlag, maaler } = await grunnlagFor(dokument, bilde);
+  return lagPdf(grunnlag, maaler);
+}
+
+/** Alle fargene i forhåndsvisningen av arkene, som #rrggbb. */
+export async function fargerIVisningen(dokument: Dokument, bilde: Provebilde): Promise<string[]> {
+  const { grunnlag, maaler } = await grunnlagFor(dokument, bilde);
+  const farger = new Set<number>();
+  for (const ark of grunnlag.ombryting.ark) {
+    const flate = await tegnArk(ark, 2, grunnlag, maaler);
+    const piksler = flate.getContext('2d')?.getImageData(0, 0, flate.width, flate.height);
+    for (const p of new Uint32Array(piksler?.data.buffer ?? [])) farger.add(p & 0xffffff);
+  }
+  const hex = (v: number) => (v & 255).toString(16).padStart(2, '0');
+  return [...farger].map((p) => `#${hex(p)}${hex(p >> 8)}${hex(p >> 16)}`);
 }
 
 export async function visDokument(dokument: Dokument): Promise<Redaktor> {
@@ -60,4 +109,21 @@ export async function visDokument(dokument: Dokument): Promise<Redaktor> {
   createRoot(sted).render(<Skriveflate {...{ redaktor, fester, maaler, bildeadresse }} />);
   await document.fonts.ready;
   return redaktor;
+}
+
+/** Åpner eksportvinduet for dokumentet, uten resten av appen. */
+export async function visEksport(dokument: Dokument, bilde: Provebilde): Promise<void> {
+  const maaler = new Tekstmaaler(await lastFonter());
+  const original = await PROVEBILDER[bilde]();
+  const sted = document.createElement('div');
+  document.body.replaceChildren(sted);
+  const rot = createRoot(sted);
+  rot.render(
+    <Eksportvindu
+      dokument={() => dokument}
+      hentOriginal={async () => original}
+      maaler={maaler}
+      lukk={() => rot.render(<p>Lukket</p>)}
+    />,
+  );
 }

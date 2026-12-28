@@ -1,4 +1,6 @@
 import { ark, liste, type Tekststil, tekstfarge, tekststiler } from '../design/dokumentstil';
+import { skriftstabel } from '../gjengivelse/fonter';
+import { TABULATOR } from '../gjengivelse/linjer';
 import { arkmaal, KODESTORRELSE, MARKORRADIUS } from '../gjengivelse/ombryting';
 
 const STAENDE = arkmaal('staende').flate.bredde;
@@ -10,11 +12,12 @@ const regel = (velger: string, felt: Record<string, string | number>) =>
     .join(';')}}`;
 
 const skriftCss = (s: Tekststil) => ({
-  'font-family': `"${s.familie}"`,
+  'font-family': skriftstabel(s.familie),
   'font-weight': s.vekt,
   'font-size': `${s.storrelse}pt`,
   'line-height': s.linjehoyde,
   'letter-spacing': `${s.sperring}em`,
+  'tab-size': `${TABULATOR}em`,
 });
 
 /** Bredden til teksten, eller plassen skjermen har i sammenhengende visning. */
@@ -33,6 +36,7 @@ export const dokumentcss = [
     color: tekstfarge,
     'white-space': 'pre-wrap',
     'overflow-wrap': 'break-word',
+    hyphens: 'none',
     // Må stemme med SKRIFTTREKK og målingen i Tekstmaaler.
     'font-variant-ligatures': 'none',
     'font-kerning': 'normal',
@@ -47,7 +51,7 @@ export const dokumentcss = [
   regel('.dokument pre', { ...avsnitt(tekststiler.kode), 'white-space': 'pre-wrap' }),
   // Innskutt kode skal ikke gjøre linjen høyere.
   regel('.dokument code', {
-    'font-family': `"${tekststiler.kode.familie}"`,
+    'font-family': skriftstabel(tekststiler.kode.familie),
     'font-size': `${KODESTORRELSE}em`,
     'line-height': 0,
   }),

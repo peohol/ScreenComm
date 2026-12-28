@@ -28,7 +28,7 @@ Bruk ikke pek som pynt i grensesnittet. Hovedknappen er blekk.
 - **Schibsted Grotesk** er grensesnittet, overskrifter, tekstbokser og nummermarkører.
 - **JetBrains Mono** er kode.
 
-Bruk bare snittene som finnes i `fonter/`. Nettleseren skal ikke lage kunstig fet eller kursiv, for da avviker PDF-en. Emoji og enkelte symboler, for eksempel ✓ i Literata, mangler og må håndteres i eksporten.
+Bruk bare snittene som finnes i `fonter/`. Nettleseren skal ikke lage kunstig fet eller kursiv, for da avviker PDF-en. Emoji og enkelte symboler, for eksempel ✓, mangler og hentes fra maskinens egne skrifter, også i PDF-en.
 
 ## Ikoner
 
