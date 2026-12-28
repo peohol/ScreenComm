@@ -18,7 +18,7 @@ import { flyttKommentar } from '../illustrasjon/kommentarer';
 import { VERKTOY } from '../illustrasjon/objekter/register';
 import { aktivIllustrasjon, tegningAv, VELG, valgtObjekt } from '../illustrasjon/tilstand';
 import type { Kommando } from './kommando';
-import type { Kontekstkilde } from './kontekst';
+import { iBildet, type Kontekstkilde } from './kontekst';
 
 const erAktivt = (id: string) => (state: EditorState) =>
   aktivIllustrasjon(state) !== null && tegningAv(state).verktoy === id;
@@ -170,13 +170,12 @@ export const kommentarhandlinger: readonly (readonly Kommando[])[] = [
   [slettObjekt],
 ];
 
-/** Tegneflaten velger markeringen under pekeren før denne spørres. Menytasten gir hele figuren. */
+/** Tegneflaten velger markeringen under pekeren før denne spørres. */
 export const markeringskilde: Kontekstkilde = (mal, redaktor) => {
   const kommentar = mal.closest<HTMLElement>('[data-kommentar]')?.dataset.kommentar;
   const ill = mal.closest<HTMLElement>('[data-kommentarer]')?.dataset.kommentarer;
   if (kommentar && ill && redaktor.utfor(velgObjekt(ill, kommentar))) return kommentarhandlinger;
-  const iBildet = mal.matches('figure') || mal.closest('.tegneflate');
-  const valgt = iBildet && valgtObjekt(redaktor.tilstand);
+  const valgt = iBildet(mal) && valgtObjekt(redaktor.tilstand);
   if (valgt && valgt.objekt.type === 'kommentar') return kommentarhandlinger;
   if (!valgt || valgt.tegning.skriver) return null;
   return [

@@ -77,6 +77,10 @@ function regnUt(illustrasjon: Illustrasjon, alleSladder: readonly Sladd[]): Synl
   return { synlig: { ...illustrasjon, objekter: [...objekter, ...andres], kommentarer }, skjult };
 }
 
+/** Om noe av objektet vises. En frihåndsstrek kan være delt i biter med egne id-er. */
+export const erSynlig = ({ id }: Objekt, { synlig, skjult }: Synlighet): boolean =>
+  !skjult.has(id) || synlig.objekter.some((s) => s.id === id || s.id.startsWith(`${id}:`));
+
 /** Om brukeren plasserte objektet helt utenfor det synlige bildet. */
 const erUtvendig = (objekt: Exclude<Objekt, { type: 'sladd' }>): boolean =>
   !beroerer(omfang(objekt), objekt.plassertI);

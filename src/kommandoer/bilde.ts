@@ -1,5 +1,6 @@
 import { flyttNed, flyttOpp, slettValgt } from '../redigering/flytting';
 import { velgOgSettInnBilder } from '../redigering/innsetting';
+import { beskjaeringskommandoer } from './beskjaering';
 import type { Kommando } from './kommando';
 import { sidekommandoer } from './side';
 
@@ -37,6 +38,7 @@ const { flyttOpp: opp, flyttNed: ned, slettBilde } = bildekommandoer;
 
 /** Det som kan gjøres med hele illustrasjonen, gruppert slik det vises i menyer. */
 export const bildehandlinger: readonly (readonly Kommando[])[] = [
+  [beskjaeringskommandoer.beskjaer, beskjaeringskommandoer.nullstillBeskjaering],
   [opp, ned, sidekommandoer.liggendeArkForBildet],
   [slettBilde],
 ];

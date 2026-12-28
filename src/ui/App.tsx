@@ -2,8 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { beskjaerer } from '../illustrasjon/beskjaering/handlinger';
 import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
+import { beskjaeringskilde } from '../kommandoer/beskjaering';
 import { kommandoer, snarveier } from '../kommandoer/register';
 import { markeringskilde } from '../kommandoer/tegning';
 import type { Okt } from '../lagring/okt';
@@ -19,6 +21,7 @@ import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
 import { useSmalSkjerm, useSynligFlate } from './skall';
 import { Tekstverktoy } from './Tekstverktoy';
+import { Beskjaeringslinje } from './tegning/Beskjaeringslinje';
 import { Tegnelinje } from './tegning/Tegnelinje';
 import { Verktoytips } from './Verktoytips';
 import { Visningsvalg } from './Visningsvalg';
@@ -45,7 +48,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
 }
 
 /** Det mest bestemte først. */
-const KILDER = [markeringskilde];
+const KILDER = [beskjaeringskilde, markeringskilde];
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
 
@@ -86,7 +89,9 @@ function Arbeid({
         <Kommandoknapp kommando={kommandoer.angre} redaktor={redaktor} />
         <Kommandoknapp kommando={kommandoer.gjorOm} redaktor={redaktor} />
       </div>
-      {aktivIllustrasjon(redaktor.tilstand) ? (
+      {beskjaerer(redaktor.tilstand) ? (
+        <Beskjaeringslinje redaktor={redaktor} />
+      ) : aktivIllustrasjon(redaktor.tilstand) ? (
         <Tegnelinje redaktor={redaktor} />
       ) : (
         <Tekstverktoy redaktor={redaktor} smal={smal} />

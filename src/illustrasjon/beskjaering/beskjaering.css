@@ -1,0 +1,65 @@
+/* Under beskjæringen vises hele originalen oppå det som står under, så teksten ikke flytter seg. */
+.bildeplass {
+  position: relative;
+}
+
+.bildeplass > .bildets-plass {
+  max-inline-size: 100%;
+}
+
+.bildeplass[data-beskjaerer] > .tegneflate {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+}
+
+.bildeplass[data-beskjaerer] .bildeflate {
+  max-inline-size: min(100%, 75vh * var(--sideforhold) / var(--visningszoom, 1));
+  background: var(--ark);
+  box-shadow: var(--skygge-meny);
+}
+
+.utenfor-utsnittet {
+  fill: #12332db8;
+}
+
+.beskjaeringsramme {
+  position: absolute;
+  box-shadow:
+    0 0 0 calc(2px / var(--visningszoom, 1)) var(--bilde),
+    0 0 0 calc(3px / var(--visningszoom, 1)) var(--ark);
+  pointer-events: none;
+}
+
+.faller-utenfor {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(1.5px / var(--visningszoom, 1)) dashed var(--ark);
+  border-radius: calc(4px / var(--visningszoom, 1));
+  outline: calc(1px / var(--visningszoom, 1)) solid var(--blekk);
+  pointer-events: none;
+}
+
+.beskjaeringsinfo {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 10px / var(--visningszoom, 1)) auto auto 0;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0.35em 0.75em;
+  border-radius: 0.5em;
+  background: var(--blekk);
+  color: var(--ark);
+  font: calc(var(--tekst-s) / var(--visningszoom, 1)) / var(--linje-ui) var(--skrift-ui);
+  white-space: normal;
+
+  & > span {
+    margin-inline-start: 0.75em;
+  }
+
+  & strong {
+    font-weight: var(--vekt-middels);
+    font-variant-numeric: tabular-nums;
+  }
+}

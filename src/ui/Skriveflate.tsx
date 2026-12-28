@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal, type Ombryting } from '../gjengivelse/ombryting';
-import { Tegneflate } from '../illustrasjon/Tegneflate';
+import { Bildeplass } from '../illustrasjon/Bildeplass';
 import type { Festelager } from '../illustrasjon/visning';
 import { type Modus, type Visningsvalg, visning } from '../kommandoer/visning';
 import { ARKLUFT } from '../redigering/avledet';
@@ -160,7 +160,7 @@ export function Skriveflate({
         return createPortal(
           <>
             <Drahandtak id={id} redaktor={redaktor} />
-            <Tegneflate {...{ data, plass, navn, redaktor, bildeadresse }} />
+            <Bildeplass {...{ data, plass, navn, redaktor, bildeadresse }} />
             <Kommentarliste {...{ data, blokk, redaktor }} />
           </>,
           sted,

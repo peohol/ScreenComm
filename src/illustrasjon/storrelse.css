@@ -1,0 +1,65 @@
+/* Sitter på hjørnet av bildet og har bildefargen, så den ikke forveksles med en markering. */
+.storrelse {
+  --maal: calc(var(--handtak-treff) / var(--visningszoom, 1));
+  position: absolute;
+  top: var(--bunn);
+  display: grid;
+  place-items: center;
+  inline-size: var(--maal);
+  block-size: var(--maal);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -20% -20%;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* Bildet går helt ut til kanten av en smal skjerm. Håndtaket står da under alt som hører til. */
+[data-smal] .storrelse {
+  top: 100%;
+  translate: -70% 0;
+}
+
+.storrelse::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: calc(1.2 * var(--handtak) / var(--visningszoom, 1));
+  block-size: calc(1.2 * var(--handtak) / var(--visningszoom, 1));
+  border: calc(1.5px / var(--visningszoom, 1)) solid var(--ark);
+  border-radius: calc(3px / var(--visningszoom, 1));
+  background: var(--bilde);
+  box-shadow: 0 0 0 calc(1px / var(--visningszoom, 1)) var(--bilde);
+}
+
+.storrelse:focus-visible {
+  outline: none;
+}
+
+.storrelse:focus-visible::before {
+  outline: calc(2px / var(--visningszoom, 1)) solid var(--blekk);
+  outline-offset: calc(2px / var(--visningszoom, 1));
+}
+
+.storrelse > output {
+  position: absolute;
+  inset: 90% auto auto 90%;
+  padding: 0.2em 0.6em;
+  border-radius: 0.4em;
+  background: var(--blekk);
+  color: var(--ark);
+  font: calc(var(--tekst-s) / var(--visningszoom, 1)) / var(--linje-ui) var(--skrift-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ny-storrelse {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: calc(2px / var(--visningszoom, 1)) solid var(--bilde);
+  background: #0e8c991a;
+  transform-origin: 0 0;
+  pointer-events: none;
+}

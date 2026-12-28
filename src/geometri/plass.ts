@@ -22,6 +22,8 @@ export interface Illustrasjonsplass {
   punkt: number;
   /** Radius på nummermarkørene i kildepiksler. */
   markorradius: number;
+  /** Største bredde bildet kan ha på arket, i punkt. */
+  storsteBredde: number;
 }
 
 /**
@@ -54,5 +56,6 @@ export function illustrasjonsplass(
     hoyde: ramme.hoyde * skala,
     punkt: 1 / skalaI(flate),
     markorradius,
+    storsteBredde: flate.bredde,
   };
 }

@@ -1,4 +1,12 @@
-import type { Illustrasjon, Kommentar, Objekt, ObjektAv, Punkt } from '../../dokument/skjema';
+import { forkort } from '../../dokument/forkort';
+import type {
+  Illustrasjon,
+  Kommentar,
+  Objekt,
+  ObjektAv,
+  Punkt,
+  Storrelse,
+} from '../../dokument/skjema';
 import type { Tekstmaaler } from '../../gjengivelse/tekstmaal';
 
 /** Nummermarkøren til en kommentar. I dokumentet er den en del av selve kommentaren. */
@@ -18,12 +26,16 @@ export interface Utseende {
   hjorneradius: number;
   spisser: ObjektAv<'linje'>['spisser'];
   skriftstorrelse: number;
+  /** Om det går en strek fra et forstørret utsnitt til detaljen det viser. */
+  forbindelse: boolean;
 }
 export type Egenskap = keyof Utseende;
 
 export interface Omgivelser {
   /** Kildepiksler per punkt på arket, fra `Illustrasjonsplass`. */
   punkt: number;
+  /** Målene på originalbildet. */
+  original: Storrelse;
   maaler: Tekstmaaler;
 }
 
@@ -76,6 +88,8 @@ export interface Verktoy {
   klikk?: true;
   /** Et drag tegner alltid, også når det starter på det valgte objektet. */
   tegnerOver?: true;
+  /** Brukes av og til. Et nytt bilde begynner med verktøyet brukeren hadde før dette. */
+  engangs?: true;
   /**
    * Objektet draget har laget så langt, eller null når det er for lite. Kalles ved hver
    * bevegelse med alle punktene, så et avbrutt drag ikke har noe å rydde opp.
@@ -85,8 +99,7 @@ export interface Verktoy {
 
 /** Begynnelsen av teksten, til navn som leses opp. */
 export function iKorthet(tekst: string): string {
-  const [linje = ''] = tekst.trim().split('\n');
-  return `«${linje.length > 40 ? `${linje.slice(0, 40)}…` : linje}»`;
+  return `«${forkort(tekst)}»`;
 }
 
 export const fellesfelt = ({ id, illustrasjon, utseende }: Tegnegrunnlag) => ({

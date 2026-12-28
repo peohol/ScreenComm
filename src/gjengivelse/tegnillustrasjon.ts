@@ -1,8 +1,9 @@
 import { tekststiler } from '../design/dokumentstil';
 import { hoyre, snitt } from '../dokument/rekt';
 import type { Illustrasjon, Kommentar, Objekt, ObjektAv, Rekt } from '../dokument/skjema';
+import { plasser, rektTil } from '../geometri/avbildning';
 import { pekerstart, pilform } from '../geometri/former';
-import { klippeflate } from '../geometri/synlighet';
+import { klippeflate, type Sladd } from '../geometri/synlighet';
 import { ellipsebane, frihandsbane, linjebane, rektbane } from './baner';
 import { lesbarTekstfarge } from './lesbarhet';
 import type { Tegneelement } from './tegneelement';
@@ -32,7 +33,7 @@ export function tegnIllustrasjon(
       return flate ? [fylt(flate, SLADDFARGE)] : [];
     }),
     ...objekter.flatMap((objekt): Tegneelement[] => {
-      const elementer = tegnObjekt(objekt, bildeId, maaler);
+      const elementer = tegnObjekt(objekt, bildeId, sladder, maaler);
       const klipp = klippeflate(objekt, beskjaering);
       return klipp && elementer.length > 0
         ? [{ type: 'gruppe', avbildning: { skala: 1, dx: 0, dy: 0 }, klipp, elementer }]
@@ -44,7 +45,12 @@ export function tegnIllustrasjon(
   ];
 }
 
-function tegnObjekt(objekt: Objekt, bildeId: string, maaler: Tekstmaaler): Tegneelement[] {
+function tegnObjekt(
+  objekt: Objekt,
+  bildeId: string,
+  sladder: readonly Sladd[],
+  maaler: Tekstmaaler,
+): Tegneelement[] {
   switch (objekt.type) {
     case 'sladd':
       return [];
@@ -59,7 +65,7 @@ function tegnObjekt(objekt: Objekt, bildeId: string, maaler: Tekstmaaler): Tegne
     case 'ellipse':
       return [bane(ellipsebane(objekt.rekt), objekt, objekt.fyll, objekt.dekkevne)];
     case 'utsnitt':
-      return tegnUtsnitt(objekt, bildeId);
+      return tegnUtsnitt(objekt, bildeId, sladder);
     case 'tekstboks':
       return tegnTekstboks(objekt, maaler);
   }
@@ -94,15 +100,24 @@ function tegnPil(
   ];
 }
 
-function tegnUtsnitt(utsnitt: ObjektAv<'utsnitt'>, bildeId: string): Tegneelement[] {
+function tegnUtsnitt(
+  utsnitt: ObjektAv<'utsnitt'>,
+  bildeId: string,
+  sladder: readonly Sladd[],
+): Tegneelement[] {
   const { kilde, maal, ramme, forbindelse, dekkevne } = utsnitt;
   const start = { x: maal.x + maal.bredde / 2, y: maal.y + maal.hoyde / 2 };
   const slutt = { x: kilde.x + kilde.bredde / 2, y: kilde.y + kilde.hoyde / 2 };
+  const tilMaal = plasser(kilde, maal.bredde / kilde.bredde, maal);
   const [fra, til] = [pekerstart(maal, 0, slutt), pekerstart(kilde, 0, start)];
   return [
     bane(rektbane(kilde), ramme, null, dekkevne),
     ...(forbindelse && fra && til ? [bane(linjebane([fra, til]), ramme, null, dekkevne)] : []),
     { type: 'bilde', bildeId, kilde, maal, dekkevne },
+    ...sladder.flatMap((s) => {
+      const flate = snitt(s.rekt, kilde);
+      return flate ? [fylt(rektTil(tilMaal, flate), SLADDFARGE)] : [];
+    }),
     bane(rektbane(maal), ramme, null, dekkevne),
   ];
 }

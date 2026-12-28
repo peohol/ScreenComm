@@ -6,7 +6,7 @@ const like = (a: unknown, b: unknown) =>
   typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.02 * (1 + b) : a === b;
 
 /** Ett av flere valg på rad i en meny, vist slik det blir seende ut. */
-export function Valgrad<V extends string | number>({
+export function Valgrad<V extends string | number | null>({
   navn,
   valg,
   valgt,
@@ -24,7 +24,7 @@ export function Valgrad<V extends string | number>({
       <legend>{navn}</legend>
       {valg.map(({ verdi, navn }) => (
         <button
-          key={verdi}
+          key={String(verdi)}
           type="button"
           role="menuitemradio"
           aria-checked={like(valgt, verdi)}

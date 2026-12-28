@@ -1,5 +1,6 @@
 import { chainCommands } from 'prosemirror-commands';
 import type { Command } from 'prosemirror-state';
+import { beskjaeringskommandoer } from './beskjaering';
 import { bildekommandoer } from './bilde';
 import { fargekommandoer } from './farger';
 import { historikkommandoer } from './historikk';
@@ -17,6 +18,7 @@ export const kommandoer = {
   ...tekstkommandoer,
   ...fargekommandoer,
   ...bildekommandoer,
+  ...beskjaeringskommandoer,
   ...sidekommandoer,
   ...utklippskommandoer,
   ...visningskommandoer,
