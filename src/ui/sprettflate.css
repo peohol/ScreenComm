@@ -187,3 +187,10 @@
     block-size: 1.75rem;
   }
 }
+
+/* Uten fysisk tastatur er snarveiene bare støy. */
+@media (pointer: coarse) {
+  .sprettflate .snarvei {
+    display: none;
+  }
+}

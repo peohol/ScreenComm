@@ -3,6 +3,7 @@ import { medNyeIder, nyId } from '../dokument/lag';
 import type { Illustrasjon } from '../dokument/skjema';
 import { type Sladd, sladderPerBilde } from '../geometri/synlighet';
 import { erIllustrasjon, illustrasjonI, skjema } from './skjema';
+import { Listeserialisator } from './tekstutklipp';
 
 interface Kopi {
   data: Illustrasjon;
@@ -28,7 +29,7 @@ export class Utklipp {
   readonly parser: DOMParser;
 
   constructor(private readonly kilde: Kilde) {
-    this.serializer = new DOMSerializer(
+    this.serializer = new Listeserialisator(
       {
         ...DOMSerializer.nodesFromSchema(skjema),
         illustrasjon: (node) => ['figure', { 'data-illustrasjon': this.#taVarePaa(node) }],

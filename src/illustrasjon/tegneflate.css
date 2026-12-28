@@ -1,0 +1,167 @@
+/* Markeringer, håndtak og skrivefelt oppå bildet. Alt plasseres i cqw, altså i forhold til
+   bredden bildet faktisk vises med. Håndtakene deles på visningszoomen, så de er like store. */
+
+.tegneflate {
+  position: relative;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Den tomme plassen til høyre for smale bilder kan også tegnes på. */
+.tegneflate[data-tegner]::before {
+  content: "";
+  position: absolute;
+  inset: 0 -15mm 0 0;
+}
+
+.tegneflate[data-tegner] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.bildeflate {
+  position: relative;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.tegning {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  /* En markering som dras ut av bildet, skal synes hele veien. */
+  overflow: visible;
+}
+
+.objekt,
+.haandtak {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.objekt {
+  --bredde: calc(1px / var(--visningszoom, 1));
+  box-sizing: border-box;
+  border-radius: var(--hjorne-s);
+  pointer-events: none;
+}
+
+.objekt[data-valgt] {
+  /* Tar imot fingeren, slik at et drag flytter markeringen i stedet for siden. */
+  pointer-events: auto;
+  touch-action: none;
+  cursor: inherit;
+}
+
+.objekt[data-valgt][data-ramme] {
+  outline: var(--bredde) dashed var(--blekk);
+  box-shadow: 0 0 0 calc(2 * var(--bredde)) #ffffffb3;
+}
+
+.objekt:focus-visible {
+  outline: calc(2 * var(--bredde)) solid var(--blekk);
+  box-shadow: 0 0 0 calc(4 * var(--bredde)) var(--tusj);
+}
+
+/* Klikkflaten er større enn det som synes. */
+.haandtak {
+  --maal: calc(var(--handtak-treff) / var(--visningszoom, 1));
+  display: grid;
+  place-items: center;
+  inline-size: var(--maal);
+  block-size: var(--maal);
+  translate: -50% -50%;
+  touch-action: none;
+}
+
+.haandtak::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: calc(var(--handtak) / var(--visningszoom, 1));
+  block-size: calc(var(--handtak) / var(--visningszoom, 1));
+  border: calc(1.5px / var(--visningszoom, 1)) solid var(--blekk);
+  border-radius: calc(3px / var(--visningszoom, 1));
+  background: var(--ark);
+}
+
+.haandtak:hover::before,
+.haandtak[data-fokus]::before,
+.haandtak:focus-visible::before {
+  background: var(--tusj);
+}
+
+.haandtak:focus-visible {
+  outline: none;
+}
+
+.haandtak:focus-visible::before {
+  outline: calc(2px / var(--visningszoom, 1)) solid var(--blekk);
+  outline-offset: calc(2px / var(--visningszoom, 1));
+}
+
+/* Hul ring, så det som pekes på, synes i midten. */
+.haandtak:is([data-art="ende"], [data-art="maal"])::before {
+  inline-size: calc(1.5 * var(--handtak) / var(--visningszoom, 1));
+  block-size: calc(1.5 * var(--handtak) / var(--visningszoom, 1));
+  border-radius: 50%;
+  background: none;
+  box-shadow:
+    inset 0 0 0 calc(2px / var(--visningszoom, 1)) var(--ark),
+    0 0 0 calc(1px / var(--visningszoom, 1)) var(--ark);
+}
+
+.haandtak:is([data-art="ende"], [data-art="maal"]):is(
+  :hover,
+  [data-fokus],
+  :focus-visible
+)::before {
+  box-shadow:
+    inset 0 0 0 calc(2.5px / var(--visningszoom, 1)) var(--tusj),
+    0 0 0 calc(1px / var(--visningszoom, 1)) var(--ark);
+}
+
+/* Dra herfra for å peke på én ting til. */
+.haandtak[data-art="ny"]::before {
+  content: "+";
+  display: grid;
+  place-items: center;
+  inline-size: calc(1.6 * var(--handtak) / var(--visningszoom, 1));
+  block-size: calc(1.6 * var(--handtak) / var(--visningszoom, 1));
+  border-radius: 50%;
+  font: var(--vekt-fet) calc(1.3 * var(--handtak) / var(--visningszoom, 1)) / 1 var(--skrift-ui);
+  color: var(--blekk);
+}
+
+.tekstplass {
+  position: absolute;
+}
+
+.tekstfelt {
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  hyphens: none;
+  font-kerning: normal;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
+  text-size-adjust: none;
+  user-select: text;
+  cursor: text;
+}
+
+.tekstfelt::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}

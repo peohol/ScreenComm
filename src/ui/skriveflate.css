@@ -1,0 +1,131 @@
+.skrivebord {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--luft-7);
+
+  &[data-modus="skriving"][data-smal] {
+    padding: 0;
+    background: var(--ark);
+  }
+}
+
+.bunkeplass {
+  position: relative;
+  margin-inline: auto;
+}
+
+.bunke {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  cursor: text;
+}
+
+.ark {
+  position: absolute;
+  background: var(--ark);
+  box-shadow: var(--skygge-ark);
+}
+
+.blad {
+  position: relative;
+  display: grid;
+  justify-content: center;
+  align-content: start;
+  box-sizing: border-box;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
+
+/* Sammenhengende visning: ett ark som vokser nedover. */
+[data-modus="skriving"] .blad {
+  min-block-size: 60vh;
+  padding-block-end: 40vh;
+  background: var(--ark);
+}
+
+[data-modus="skriving"]:not([data-smal]) .blad {
+  box-shadow: var(--skygge-ark);
+}
+
+.oppfordring {
+  /* Følger bredden til teksten under, i stedet for å bestemme den. */
+  inline-size: 0;
+  min-inline-size: 100%;
+  margin: 0;
+  color: var(--blekk-dempet);
+  font: 11pt / 1.5 var(--skrift-dokument);
+  pointer-events: none;
+
+  & kbd {
+    padding: 0.1em 0.45em;
+    border-radius: var(--hjorne-s);
+    background: var(--peker-over);
+    color: var(--blekk);
+    font: var(--vekt-middels) 0.85em / 1 var(--skrift-ui);
+  }
+
+  & .ikon {
+    margin-inline: 0.1em;
+    vertical-align: -0.28em;
+  }
+}
+
+.dokument ::selection {
+  background: var(--utvalg);
+}
+
+.dokument .tegning[data-valgt] {
+  outline: 2px solid var(--bilde);
+  outline-offset: 2px;
+}
+
+/* Et sideskift brukeren har satt inn. Merket tar ingen plass på arket og blir ikke med i PDF-en. */
+.dokument hr {
+  position: relative;
+  overflow: visible;
+  cursor: default;
+
+  &::after {
+    position: absolute;
+    inset: 4pt 0 auto;
+    inline-size: fit-content;
+    margin-inline: auto;
+    padding: 1pt 6pt;
+    border-radius: 4pt;
+    background: var(--flate);
+    color: var(--blekk-dempet);
+    box-shadow: 0 0 0 1px var(--strek);
+    content: "Sideskift";
+    font: var(--vekt-middels) 7.5pt / 1.5 var(--skrift-ui);
+  }
+
+  &[data-retning="liggende"]::after {
+    content: "Sideskift til liggende ark";
+  }
+
+  &.ProseMirror-selectednode::after {
+    background: var(--valgt);
+    color: var(--blekk);
+    box-shadow: 0 0 0 1px var(--valgt-merke);
+  }
+}
+
+[data-modus="skriving"] .dokument hr {
+  block-size: 26pt;
+
+  &::before {
+    position: absolute;
+    inset: 11pt 0 auto;
+    border-block-start: 1px dashed var(--ramme);
+    content: "";
+  }
+}
+
+/* Det som stikker ut i margen, skal ikke gjøre siden bredere enn skjermen. */
+[data-modus="skriving"] .bunkeplass {
+  overflow-x: clip;
+}

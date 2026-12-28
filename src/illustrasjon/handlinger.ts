@@ -1,0 +1,288 @@
+import { type Command, NodeSelection } from 'prosemirror-state';
+import { medNyeIder, nyId } from '../dokument/lag';
+import type { Illustrasjon, Objekt } from '../dokument/skjema';
+import type { Angretrinn } from '../redigering/historikk';
+import { finnIllustrasjon } from '../redigering/historikk';
+import { finnVerktoy, reglerFor } from './objekter/register';
+import type { Utseende } from './objekter/regler';
+import { medNyPeker, medTekst, NY_PEKER } from './objekter/tekstboks';
+import { utseendeFor } from './standardvalg';
+import {
+  aktivIllustrasjon,
+  erTom,
+  INGEN_VALGT,
+  omgivelserFor,
+  settTegning,
+  type Tegneendring,
+  tegneendring,
+  tegningAv,
+  type Valgt,
+  VELG,
+  valgtObjekt,
+} from './tilstand';
+
+export const medObjekt = (ill: Illustrasjon, objekt: Objekt): Illustrasjon => ({
+  ...ill,
+  objekter: ill.objekter.map((o) => (o.id === objekt.id ? objekt : o)),
+});
+
+/** Objektet er satt der det er nå, av brukeren, i bildet slik det er beskåret nå. */
+export const plassertHer = (objekt: Objekt, { beskjaering }: Illustrasjon): Objekt =>
+  objekt.type === 'sladd' ? objekt : { ...objekt, plassertI: beskjaering };
+
+interface Resultat {
+  ill?: Illustrasjon;
+  tegning?: Tegneendring;
+  trinn?: Angretrinn;
+}
+
+/** En handling på det valgte objektet. null betyr at den ikke er tilgjengelig. */
+const paaValgt =
+  (utfor: (valgt: Valgt) => Resultat | null): Command =>
+  (state, dispatch) => {
+    const valgt = valgtObjekt(state);
+    const resultat = valgt && utfor(valgt);
+    if (!resultat) return false;
+    const { ill = valgt.illustrasjon, tegning, trinn } = resultat;
+    dispatch?.(
+      tegneendring(
+        state,
+        ill.id,
+        (naa) => (ill === valgt.illustrasjon ? naa : ill),
+        tegning,
+        trinn,
+      ),
+    );
+    return true;
+  };
+
+export const slett = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
+  if (objekt.type === 'tekstboks' && objekt.pekere.some((p) => p.id === tegning.haandtak)) {
+    const pekere = objekt.pekere.filter((p) => p.id !== tegning.haandtak);
+    return { ill: medObjekt(ill, { ...objekt, pekere }), tegning: { haandtak: null } };
+  }
+  return {
+    ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
+    tegning: INGEN_VALGT,
+  };
+});
+
+/** Fjerner den valgte pekeren, eller den eneste. */
+export const fjernPeker = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
+  if (objekt.type !== 'tekstboks') return null;
+  const [eneste, ...flere] = objekt.pekere;
+  const bort =
+    objekt.pekere.find((p) => p.id === tegning.haandtak) ?? (flere.length === 0 ? eneste : null);
+  if (!bort) return null;
+  const pekere = objekt.pekere.filter((p) => p !== bort);
+  return { ill: medObjekt(ill, { ...objekt, pekere }), tegning: { haandtak: null } };
+});
+
+export const leggTilPeker = paaValgt(({ illustrasjon: ill, objekt, omgivelser }) => {
+  if (objekt.type !== 'tekstboks') return null;
+  const [boks, peker] = medNyPeker(objekt, omgivelser);
+  return { ill: medObjekt(ill, boks), tegning: { haandtak: peker.id } };
+});
+
+const DUPLIKATAVSTAND = 12;
+
+export const dupliser = paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) => {
+  if (tegning.nytt) return null;
+  const avstand = DUPLIKATAVSTAND * omgivelser.punkt;
+  const flyttet = reglerFor(objekt).flytt(objekt, avstand, avstand);
+  const kopi = medNyeIder(plassertHer(flyttet, ill));
+  if (kopi.type === 'tekstboks') {
+    kopi.pekere = kopi.pekere.map((p) => ({
+      ...p,
+      maal: { x: p.maal.x + avstand, y: p.maal.y + avstand },
+    }));
+  }
+  const objekter = ill.objekter.flatMap((o) => (o === objekt ? [o, kopi] : [o]));
+  return { ill: { ...ill, objekter }, tegning: { ...INGEN_VALGT, valgt: kopi.id } };
+});
+
+/** Bytter plass med det nærmeste objektet over eller under. Sladder ligger alltid underst. */
+const flyttLag = (retning: 1 | -1) =>
+  paaValgt(({ illustrasjon: ill, objekt }) => {
+    const objekter = [...ill.objekter];
+    const fra = objekter.indexOf(objekt);
+    let til = fra + retning;
+    while (objekter[til]?.type === 'sladd') til += retning;
+    const andre = objekter[til];
+    if (!andre || objekt.type === 'sladd') return null;
+    objekter[til] = objekt;
+    objekter[fra] = andre;
+    return { ill: { ...ill, objekter } };
+  });
+export const flyttForover = flyttLag(1);
+export const flyttBakover = flyttLag(-1);
+
+/** Flytter objektet, eller håndtaket som har fokus, i kildepiksler. */
+export const flytt = (dx: number, dy: number) =>
+  paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) => {
+    const regler = reglerFor(objekt);
+    const haandtak = regler.haandtak(objekt, omgivelser).find((h) => h.id === tegning.haandtak);
+    const ny = haandtak
+      ? regler.dra(
+          objekt,
+          haandtak.id,
+          { x: haandtak.punkt.x + dx, y: haandtak.punkt.y + dy },
+          false,
+          omgivelser,
+        )
+      : regler.flytt(objekt, dx, dy);
+    return {
+      ill: medObjekt(ill, plassertHer(ny, ill)),
+      trinn: { samle: `flytt:${objekt.id}:${tegning.haandtak ?? ''}` },
+    };
+  });
+
+/** Verktøyet utseendet gjelder: det valgte objektets, ellers det aktive. */
+export function gjeldendeVerktoy(valgt: Valgt | null, verktoy: string) {
+  return finnVerktoy(valgt ? reglerFor(valgt.objekt).verktoy(valgt.objekt) : verktoy);
+}
+
+/** Endrer det valgte objektet, og husker valget til neste gang verktøyet brukes. */
+export const settUtseende =
+  (endring: Partial<Utseende>): Command =>
+  (state, dispatch) => {
+    const aktiv = aktivIllustrasjon(state);
+    if (!aktiv) return false;
+    const tegning = tegningAv(state);
+    const valgt = valgtObjekt(state);
+    const objekt =
+      valgt && reglerFor(valgt.objekt).medUtseende(valgt.objekt, endring, valgt.omgivelser);
+
+    let verktoy = gjeldendeVerktoy(valgt && objekt && { ...valgt, objekt }, tegning.verktoy);
+    if (!verktoy) return false;
+    if (!objekt) {
+      const neste = verktoy.medValg?.({ ...utseendeFor(tegning.valg, verktoy.id), ...endring });
+      verktoy = finnVerktoy(neste ?? '') ?? verktoy;
+    }
+    const { id } = verktoy;
+    const husket = { ...tegning.valg.utseende[id], ...endring };
+    dispatch?.(
+      tegneendring(state, aktiv.id, (ill) => (objekt ? medObjekt(ill, objekt) : ill), {
+        valg: { ...tegning.valg, utseende: { ...tegning.valg.utseende, [id]: husket } },
+        ...(!objekt && { verktoy: id }),
+      }),
+    );
+    return true;
+  };
+
+export const velgVerktoy =
+  (verktoy: string): Command =>
+  (state, dispatch) => {
+    if (!aktivIllustrasjon(state)) return false;
+    dispatch?.(settTegning(state.tr, { ...INGEN_VALGT, verktoy }));
+    return true;
+  };
+
+/** Gir et objekt fokus, og gjør illustrasjonen aktiv om den ikke er det. */
+export const velgObjekt =
+  (illustrasjonId: string, objektId: string | null, haandtak: string | null = null): Command =>
+  (state, dispatch) => {
+    const funnet = finnIllustrasjon(state, illustrasjonId);
+    if (!funnet) return false;
+    const { tr } = state;
+    if (aktivIllustrasjon(state)?.id !== illustrasjonId) {
+      tr.setSelection(NodeSelection.create(tr.doc, funnet.pos));
+    }
+    dispatch?.(settTegning(tr, { ...INGEN_VALGT, valgt: objektId, haandtak }));
+    return true;
+  };
+
+/** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg. */
+export const avbryt: Command = (state, dispatch) => {
+  if (!aktivIllustrasjon(state)) return false;
+  const { valgt, skriver, verktoy } = tegningAv(state);
+  if (skriver) return velgFerdigBoks(state, dispatch);
+  if (valgt) dispatch?.(settTegning(state.tr, INGEN_VALGT));
+  else if (verktoy !== VELG) dispatch?.(settTegning(state.tr, { verktoy: VELG }));
+  else return false;
+  return true;
+};
+
+export const redigerTekst = paaValgt(({ objekt }) =>
+  objekt.type === 'tekstboks' ? { tegning: { skriver: true, haandtak: null } } : null,
+);
+
+export const skrivTekst = (tekst: string) =>
+  paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) =>
+    objekt.type === 'tekstboks'
+      ? {
+          ill: medObjekt(ill, medTekst(objekt, tekst, tegning.autobredde, omgivelser)),
+          trinn: { samle: `tekst:${objekt.id}` },
+        }
+      : null,
+  );
+
+/** En boks som blir stående uten tekst, fjernes. */
+const avslutt = (tegning: (boks: Objekt) => Tegneendring) =>
+  paaValgt(({ illustrasjon: ill, objekt, tegning: { skriver, nytt } }) => {
+    if (!skriver) return null;
+    return {
+      ...(erTom(objekt) &&
+        !nytt && {
+          ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
+          trinn: { samle: `tekst:${objekt.id}` },
+        }),
+      tegning: tegning(objekt),
+    };
+  });
+export const avsluttSkriving = avslutt(() => INGEN_VALGT);
+/** Boksen er fortsatt valgt, så Slett rett etterpå gjelder den og ikke hele bildet. */
+const velgFerdigBoks = avslutt(({ id }) => ({ ...INGEN_VALGT, valgt: id }));
+
+/** Setter et nytt objekt inn, øverst. En tekstboks er klar til å skrives i med en gang. */
+export const settInn = (illustrasjonId: string, objekt: Objekt, autobredde = false): Command => {
+  const skriver = objekt.type === 'tekstboks';
+  const tegning = { ...INGEN_VALGT, valgt: objekt.id, skriver };
+  return (state, dispatch) => {
+    dispatch?.(
+      skriver
+        ? settTegning(state.tr, { ...tegning, nytt: objekt, autobredde })
+        : tegneendring(
+            state,
+            illustrasjonId,
+            (ill) => ({ ...ill, objekter: [...ill.objekter, objekt] }),
+            tegning,
+          ),
+    );
+    return true;
+  };
+};
+
+/** Enter på det som har fokus: skriv i boksen, eller lag pekeren. */
+export const aktiver: Command = (state, dispatch) =>
+  (tegningAv(state).haandtak === NY_PEKER ? leggTilPeker : redigerTekst)(state, dispatch);
+
+/** Setter et ferdig objekt midt i bildet, for den som ikke tegner med peker. */
+export const brukVerktoy =
+  (id: string): Command =>
+  (state, dispatch) => {
+    const { laast, valg } = tegningAv(state);
+    const ill = aktivIllustrasjon(state);
+    const verktoy = finnVerktoy(id);
+    if (!ill || !verktoy) return false;
+    const omgivelser = omgivelserFor(state, ill.id);
+    const { x, y, bredde, hoyde } = ill.beskjaering;
+    const c = { x: x + bredde / 2, y: y + hoyde / 2 };
+    const [dx, dy] = [50 * omgivelser.punkt, 30 * omgivelser.punkt];
+    const objekt = verktoy.lag(
+      verktoy.klikk
+        ? [c]
+        : [
+            { x: c.x - dx, y: c.y + dy },
+            { x: c.x + dx, y: c.y - dy },
+          ],
+      { ...omgivelser, id: nyId(), illustrasjon: ill, utseende: utseendeFor(valg, id), laast },
+    );
+    return !!objekt && settInn(ill.id, objekt, true)(state, dispatch);
+  };
+
+export const vekslLaas: Command = (state, dispatch) => {
+  if (!aktivIllustrasjon(state)) return false;
+  dispatch?.(settTegning(state.tr, { laast: !tegningAv(state).laast }));
+  return true;
+};

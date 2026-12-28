@@ -1,10 +1,10 @@
 .dokument figure {
   position: relative;
-  scroll-margin-block: calc(var(--verktoylinje) + var(--luft-6)) var(--luft-7);
+  scroll-margin-block: var(--luft-6);
 }
 
 /* Bildet dimmes der det står mens det flyttes. */
-.dokument figure[data-flyttes] > .tegning {
+.dokument figure[data-flyttes] .bildeflate {
   opacity: 0.35;
 }
 
@@ -12,6 +12,7 @@
 .drahandtak {
   --storrelse: calc(var(--knapp) / var(--visningszoom, 1));
   position: absolute;
+  z-index: 1;
   inset-block-start: 0;
   inset-inline-end: 100%;
   display: grid;
@@ -45,7 +46,7 @@
   }
 
   figure:hover > &,
-  figure:has(> .tegning[data-valgt]) > & {
+  figure:has(.tegning[data-valgt]) > & {
     opacity: 1;
   }
 }
@@ -64,13 +65,13 @@
 /* Uten plass i margen svever håndtaket over hjørnet av bildet, bare når bildet er valgt. */
 @media (max-width: 48rem) {
   .drahandtak {
-    inset-inline: 0 auto;
+    inset-inline: auto 0;
     translate: 0 -50%;
     background: var(--flate);
     box-shadow: var(--skygge-meny);
     pointer-events: none;
 
-    figure:has(> .tegning[data-valgt]) > & {
+    figure:has(.tegning[data-valgt]) > & {
       pointer-events: auto;
     }
   }

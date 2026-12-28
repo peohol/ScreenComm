@@ -1,11 +1,26 @@
 import type { Command } from 'prosemirror-state';
 import { bildekommandoer } from './bilde';
+import { fargekommandoer } from './farger';
 import { historikkommandoer } from './historikk';
 import type { Kommando } from './kommando';
-import { tekstkommandoer } from './tekst';
+import { sidekommandoer } from './side';
+import { tegnekommandoer } from './tegning';
+import { stilkommandoer, tekstkommandoer } from './tekst';
+import { utklippskommandoer } from './utklipp';
+import { visningskommandoer } from './visning';
 
 /** Alle handlinger i appen. Nye områder legges i egne filer og tas med her. */
-export const kommandoer = { ...historikkommandoer, ...tekstkommandoer, ...bildekommandoer };
+export const kommandoer = {
+  ...historikkommandoer,
+  ...stilkommandoer,
+  ...tekstkommandoer,
+  ...fargekommandoer,
+  ...bildekommandoer,
+  ...sidekommandoer,
+  ...utklippskommandoer,
+  ...visningskommandoer,
+  ...tegnekommandoer,
+};
 
 /**
  * Snarveier med Ctrl eller Cmd er alltid våre, også når handlingen ikke gjelder. Ellers prøver

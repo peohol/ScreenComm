@@ -373,7 +373,7 @@ class Ombryter {
     const hel = illustrasjonsplass(ill, this.#flate);
     const medListe = Math.min(hel.hoyde, arkhoyde - listehoyde);
     const samlet = medListe >= hel.hoyde * MINSTE_KRYMPING;
-    const plass = samlet ? illustrasjonsplass(ill, { bredde, hoyde: medListe }) : hel;
+    const plass = samlet ? illustrasjonsplass(ill, { bredde, hoyde: medListe }, this.#flate) : hel;
     return {
       plass,
       kommentarer,
@@ -391,7 +391,7 @@ class Ombryter {
     if (!this.#erTomt && topp + oppsett.trenger > this.#flate.hoyde + 0.01) {
       const ledig = this.#flate.hoyde - topp - oppsett.listehoyde;
       if (this.#bareOverskrift && ledig >= plass.hoyde * MINSTE_KRYMPING) {
-        plass = illustrasjonsplass(ill, { bredde: this.#flate.bredde, hoyde: ledig });
+        plass = illustrasjonsplass(ill, { bredde: this.#flate.bredde, hoyde: ledig }, this.#flate);
       } else {
         this.#nyttArk({ blokk: i, kommentarId: null, tegn: 0 });
         topp = 0;
