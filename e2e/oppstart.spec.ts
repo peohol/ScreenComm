@@ -15,3 +15,18 @@ test('appen starter uten feil og uten eksterne kall', async ({ page, baseURL }) 
   expect(feil).toEqual([]);
   expect(eksterne).toEqual([]);
 });
+
+test('det som skrives i tittelen straks siden vises, havner ikke på arket', async ({ page }) => {
+  // Arket får fokus i neste tegning. En treg maskin rekker å slippe brukeren til først.
+  await page.addInitScript(() => {
+    const tegn = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => window.setTimeout(() => tegn(f), 300);
+  });
+  await page.goto('/');
+  const tittel = page.getByLabel('Tittel');
+  await tittel.focus();
+  await page.evaluate(() => new Promise((ja) => requestAnimationFrame(ja)));
+  await page.keyboard.type('Mitt');
+  await expect(tittel).toHaveValue('Mitt');
+  await expect(page.locator('.dokument')).toHaveText('');
+});

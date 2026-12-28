@@ -424,8 +424,12 @@ test('prøv igjen åpner det forrige dokumentet etter en feil ved oppstart', asy
       throw new DOMException('feil', 'UnknownError');
     };
   });
+  const provIgjen = page.getByRole('button', { name: 'Prøv igjen' });
   await page.reload();
-  await page.getByRole('button', { name: 'Prøv igjen' }).click();
+  await expect(provIgjen).toBeVisible();
+  // Feiler det flere ganger, er det fortsatt det forrige dokumentet som huskes.
+  await page.reload();
+  await provIgjen.click();
   await expect(tittel(page)).toHaveValue('Forrige');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
