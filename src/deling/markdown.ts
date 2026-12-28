@@ -33,6 +33,7 @@ const MARKDOWN: Skrivemaate = {
       .replace(/^(#{1,6}(?=\s|$)|>|[-+](?=\s|$)|[-=:|](?=[-=:|\s]*$))/, '\\$1')
       .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
   },
+  strykerLuftIKode: true,
   // Midt i et ord er stjerner ikke alltid gyldig Markdown. Taggene virker overalt.
   merk: (tekst, merke, fritt) => {
     const tegn = fritt && TEGN[merke];

@@ -13,6 +13,7 @@ const TEGN: Record<Merke, string> = {
 const SOM_SKREVET: Skrivemaate = {
   rens: (tekst) => tekst,
   merk: (tekst, merke) => `${TEGN[merke]}${tekst}${TEGN[merke]}`,
+  strykerLuftIKode: false,
   overskrift: (niva, tekst) => `${'#'.repeat(niva)} ${tekst}`,
   linjeskift: '\n',
 };
