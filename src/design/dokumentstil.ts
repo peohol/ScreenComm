@@ -50,12 +50,15 @@ export interface Farge {
 
 export const tekstfarge = '#12332D';
 
-/** Strek-, fyll- og tekstfarger. Den første er standard for markeringer. */
+/**
+ * Strek-, fyll- og tekstfarger. Den første er standard for markeringer.
+ * Farger uten `lys` har minst 4,5:1 mot hvitt, så de kan leses som tekst.
+ */
 export const farger: readonly Farge[] = [
   { id: 'pek', navn: 'Magenta', verdi: '#D8127D' },
-  { id: 'oransje', navn: 'Oransje', verdi: '#DD4B00' },
+  { id: 'oransje', navn: 'Oransje', verdi: '#CC4400' },
   { id: 'gul', navn: 'Gul', verdi: '#FFD43B', lys: true },
-  { id: 'gronn', navn: 'Grønn', verdi: '#1A8A4A' },
+  { id: 'gronn', navn: 'Grønn', verdi: '#188245' },
   { id: 'bla', navn: 'Blå', verdi: '#1F66E5' },
   { id: 'blekk', navn: 'Blekk', verdi: tekstfarge },
   { id: 'hvit', navn: 'Hvit', verdi: '#FFFFFF', lys: true },
