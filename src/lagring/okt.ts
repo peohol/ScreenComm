@@ -3,7 +3,7 @@ import { Dokumentfeil } from '../dokument/les';
 import type { Dokument } from '../dokument/skjema';
 import { filnavn, visningstittel } from '../dokument/tittel';
 import { ARBEIDSFILENDELSE, lagArbeidsfil, lesArbeidsfil } from './arbeidsfil';
-import { type Bildekilde, lagBildekilde } from './bildekilde';
+import { Bildefeil, type Bildekilde, lagBildekilde } from './bildekilde';
 import { type Lagringsarsak, Lagringsfeil, somLagringsfeil } from './feil';
 import type { Lager, Lagret } from './lager';
 import { beOmVarigPlass, lesSist, type Posisjon, skrivSist } from './nettleser';
@@ -161,6 +161,12 @@ export class Okt {
 
   async hentBilde(id: string): Promise<Bildekilde | undefined> {
     return this.bilder.get(id) ?? (await this.lager.hentBilde(id));
+  }
+
+  async hentOriginal(id: string): Promise<Blob> {
+    const bilde = await this.hentBilde(id);
+    if (!bilde) throw new Bildefeil('Et bilde i dokumentet finnes ikke lenger i nettleseren.');
+    return bilde.blob;
   }
 
   /** Adresse for visning. Den gjelder til dokumentet lukkes. Tom når bildet mangler. */

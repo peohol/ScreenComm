@@ -19,16 +19,34 @@ test('PDF-koden hentes i bakgrunnen, så eksporten virker også når filene er b
   expect((await nedlasting).suggestedFilename()).toBe('Hei.pdf');
 });
 
-test('mangler PDF-koden, får brukeren vite hva som må gjøres', async ({ page }) => {
+test('mangler PDF-koden, ber appen om ny lasting, og arbeidet er på plass etterpå', async ({
+  page,
+}) => {
   await page.route(PDFKODE, (rute) => rute.fulfill({ status: 404 }));
   await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await page.keyboard.type('Hei');
+  await expect(page.locator('.lagringsstatus')).toHaveAttribute('data-status', 'lagret');
   await page.getByRole('button', { name: 'Eksporter' }).click();
   await page.getByRole('button', { name: 'Last ned PDF' }).click();
-  await expect(page.getByRole('alert')).toContainText('last siden på nytt');
+  await expect(page.getByRole('alert')).toContainText('ny versjon');
 
-  // Er det bare et brudd på nettet, virker det igjen uten ny lasting der nettleseren tillater det.
   await page.unroute(PDFKODE);
+  await page.getByRole('button', { name: 'Last siden på nytt' }).click();
+  await expect(page.locator('.dokument')).toHaveText('Hei');
+  await page.getByRole('button', { name: 'Eksporter' }).click();
   const nedlasting = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Prøv igjen' }).click();
-  expect((await nedlasting).suggestedFilename()).toBe('Uten tittel.pdf');
+  await page.getByRole('button', { name: 'Last ned PDF' }).click();
+  expect((await nedlasting).suggestedFilename()).toBe('Hei.pdf');
+});
+
+test('uten nett kan eksporten prøves igjen når nettet er tilbake', async ({ page, context }) => {
+  await page.route(PDFKODE, (rute) => rute.abort());
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('button', { name: 'Last ned PDF' }).click();
+  await expect(page.getByRole('alert')).toContainText('uten nett');
+  await expect(page.getByRole('button', { name: 'Prøv igjen' })).toBeVisible();
 });

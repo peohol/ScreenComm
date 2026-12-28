@@ -1,6 +1,15 @@
 /** Kode som er for stor til å være med fra start. Meldingen er skrevet for brukeren. */
 export class Etterlastingsfeil extends Error {
   override name = 'Etterlastingsfeil';
+
+  constructor(
+    melding: string,
+    /** Nettleseren kan huske at filen manglet. Da hjelper det ikke å prøve igjen på samme side. */
+    readonly krever: 'nett' | 'ny lasting',
+    valg?: ErrorOptions,
+  ) {
+    super(melding, valg);
+  }
 }
 
 /**
@@ -14,12 +23,17 @@ export function etterlast<T>(hent: () => Promise<T>) {
     lastet ??= hent().catch((arsak) => {
       // Neste forsøk skal hente på nytt.
       lastet = undefined;
-      throw new Etterlastingsfeil(
-        navigator.onLine
-          ? 'Denne delen av appen kunne ikke hentes. Trolig er det kommet en ny versjon av ScreenComm. Vent til det står «Lagret» øverst, og last siden på nytt.'
-          : 'Denne delen av appen er ikke hentet ennå, og du er uten nett. Prøv igjen når nettet er tilbake.',
-        { cause: arsak },
-      );
+      throw navigator.onLine
+        ? new Etterlastingsfeil(
+            'Denne delen av appen kunne ikke hentes. Trolig er det kommet en ny versjon av ScreenComm. Last siden på nytt for å få den. Er noe ikke lagret ennå, spør nettleseren først.',
+            'ny lasting',
+            { cause: arsak },
+          )
+        : new Etterlastingsfeil(
+            'Denne delen av appen er ikke hentet ennå, og du er uten nett. Prøv igjen når nettet er tilbake.',
+            'nett',
+            { cause: arsak },
+          );
     });
     return lastet;
   };

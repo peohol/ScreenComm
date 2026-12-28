@@ -15,7 +15,7 @@ type Tilstand =
   | { type: 'klar' }
   | { type: 'arbeider' }
   | { type: 'ferdig'; navn: string }
-  | { type: 'feil'; melding: string };
+  | { type: 'feil'; melding: string; nyLasting: boolean };
 
 const forklar = (feil: unknown): Tilstand => ({
   type: 'feil',
@@ -23,7 +23,25 @@ const forklar = (feil: unknown): Tilstand => ({
     feil instanceof Delingsfeil || feil instanceof Etterlastingsfeil
       ? feil.message
       : 'Noe gikk galt, og ingenting er delt. Prøv igjen.',
+  nyLasting: feil instanceof Etterlastingsfeil && feil.krever === 'ny lasting',
 });
+
+/** Hva hovedknappen heter og viser i hver tilstand. */
+function knapp(tilstand: Tilstand): { ikon: string; tekst: string } {
+  switch (tilstand.type) {
+    case 'klar':
+      return { ikon: 'pdf', tekst: 'Last ned PDF' };
+    case 'arbeider':
+      return { ikon: 'lagrer', tekst: 'Lager PDF …' };
+    case 'ferdig':
+      return { ikon: 'pdf', tekst: 'Last ned PDF på nytt' };
+    case 'feil':
+      return {
+        ikon: 'prov-igjen',
+        tekst: tilstand.nyLasting ? 'Last siden på nytt' : 'Prøv igjen',
+      };
+  }
+}
 
 /**
  * Viser arkene slik de blir delt, og hva som ikke blir med. Forhåndsvisningen og filen lages av
@@ -70,7 +88,8 @@ export function Eksportvindu({
   };
 
   const ark = grunnlag?.ombryting.ark ?? [];
-  const arbeider = tilstand.type === 'arbeider';
+  const maaLastePaaNytt = tilstand.type === 'feil' && tilstand.nyLasting;
+  const { ikon, tekst } = knapp(tilstand);
   return (
     <dialog ref={vindu} className="eksport" aria-labelledby="eksport-tittel" onClose={lukk}>
       <header>
@@ -116,17 +135,11 @@ export function Eksportvindu({
             ref={hovedknapp}
             type="button"
             className="hovedknapp"
-            aria-disabled={arbeider}
-            onClick={() => void lastNedPdf()}
+            aria-disabled={tilstand.type === 'arbeider'}
+            onClick={() => (maaLastePaaNytt ? location.reload() : void lastNedPdf())}
           >
-            <Ikon navn={arbeider ? 'lagrer' : tilstand.type === 'feil' ? 'prov-igjen' : 'pdf'} />
-            {arbeider
-              ? 'Lager PDF …'
-              : tilstand.type === 'feil'
-                ? 'Prøv igjen'
-                : tilstand.type === 'ferdig'
-                  ? 'Last ned PDF på nytt'
-                  : 'Last ned PDF'}
+            <Ikon navn={ikon} />
+            {tekst}
           </button>
         </div>
       </aside>

@@ -4,7 +4,6 @@ import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
-import { Bildefeil } from '../lagring/bildekilde';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
 import { Eksportknapp } from './deling/Eksportknapp';
@@ -29,6 +28,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
       illustrasjonsvisning: fester.lagVisning,
       leggTilBilde: (blob) => okt.leggTilBilde(blob),
       bildeadresse: (id) => okt.bildeadresse(id),
+      hentOriginal: (id) => okt.hentOriginal(id),
     },
     okt.aktivt(),
   );
@@ -62,12 +62,6 @@ function Arbeid({
   useSyncExternalStore(redaktor.lytt, () => redaktor.tilstand);
   useEffect(() => kobleOkt(okt, redaktor), [okt, redaktor]);
 
-  const hentOriginal = async (id: string) => {
-    const bilde = await okt.hentBilde(id);
-    if (!bilde) throw new Bildefeil('Et bilde i dokumentet mangler, så det kan ikke eksporteres.');
-    return bilde.blob;
-  };
-
   return (
     <>
       <header className="topp">
@@ -77,7 +71,11 @@ function Arbeid({
             {Object.values(kommandoer).map((k) => (
               <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
             ))}
-            <Eksportknapp dokument={() => okt.aktivt()} {...{ hentOriginal, maaler }} />
+            <Eksportknapp
+              dokument={() => okt.aktivt()}
+              hentOriginal={(id) => okt.hentOriginal(id)}
+              maaler={maaler}
+            />
           </div>
         </div>
         <Varsel okt={okt} handlinger={handlinger} />

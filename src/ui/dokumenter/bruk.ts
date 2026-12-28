@@ -5,15 +5,33 @@ import { Bildefeil } from '../../lagring/bildekilde';
 import { Lagringsfeil } from '../../lagring/feil';
 import type { Dokumentinfo } from '../../lagring/lager';
 import { IkkeLagret, type Okt } from '../../lagring/okt';
+import { AnnenFane, Innsettingsfeil } from '../../redigering/innsettingsfeil';
 import { lastNed } from '../lastNed';
 
 export const useOkt = (okt: Okt) => useSyncExternalStore(okt.lytt, okt.tilstand);
 
 /** Feil appen selv har skrevet for brukeren. Andre er tekniske og hører ikke hjemme på skjermen. */
-const brukermelding = (feil: unknown): string =>
-  [Lagringsfeil, Arbeidsfilfeil, Bildefeil, Dokumentfeil].some((type) => feil instanceof type)
-    ? (feil as Error).message
-    : 'Noe gikk galt. Prøv igjen.';
+export function brukermelding(feil: unknown, ukjent = 'Noe gikk galt. Prøv igjen.'): string {
+  if (feil instanceof Innsettingsfeil) return innsettingsmelding(feil);
+  const kjente = [Lagringsfeil, Arbeidsfilfeil, Bildefeil, Dokumentfeil, AnnenFane];
+  return kjente.some((type) => feil instanceof type) ? (feil as Error).message : ukjent;
+}
+
+const liste = new Intl.ListFormat('nb');
+
+/** Hvilke filer som ikke ble satt inn, og hvorfor. Filer med samme grunn nevnes sammen. */
+function innsettingsmelding({ avviste, antall }: Innsettingsfeil): string {
+  const grupper = Map.groupBy(avviste, ({ grunn }) =>
+    brukermelding(grunn, 'Bildet kunne ikke leses.'),
+  );
+  const deler = [...grupper].map(([forklaring, filer]) => {
+    const navn = filer.flatMap(({ filnavn }) => (filnavn ? [`«${filnavn}»`] : []));
+    return navn.length > 0 ? `${liste.format(navn)} ble ikke satt inn. ${forklaring}` : forklaring;
+  });
+  return avviste.length > 1
+    ? `${avviste.length} av ${antall} filer kom ikke med. ${deler.join(' ')}`
+    : deler.join(' ');
+}
 
 type Valg = { forkast: boolean };
 
