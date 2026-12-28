@@ -52,7 +52,7 @@ export function tegn(
       const objekt = verktoy.lag(punkter, { ...grunnlag, laast });
       return objekt && leggTil(ill, objekt);
     },
-    sikt: sikt && ((punkter, laast) => sikt(punkter[0], siste(punkter), laast, ill.beskjaering)),
+    sikt: sikt && ((punkter, laast) => sikt(punkter[0], siste(punkter), laast, ill)),
     dekker: { id: grunnlag.id },
     ferdig: (vist) => {
       const objekt = finnMarkering(vist, grunnlag.id);
@@ -145,7 +145,7 @@ export function draHaandtak(
     },
     sikt: (punkter, laast) => {
       const til = treffpunkt(punkter);
-      return regler.sikt?.(objekt, haandtak.id, til, laast) ?? til;
+      return regler.sikt?.(objekt, haandtak.id, til, laast, omgivelser) ?? til;
     },
     ferdig: (vist) => {
       const ny = finnMarkering(vist, objekt.id);

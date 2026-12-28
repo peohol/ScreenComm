@@ -49,6 +49,12 @@
   & .tegning[data-valgt] {
     outline: none;
   }
+
+  /* I dokumentet ligger målene under bildet. Her er det bare plass oppå. */
+  & .beskjaeringsinfo {
+    inset: auto auto var(--luft-5) var(--luft-5);
+    max-inline-size: calc(100% - 2 * var(--luft-5));
+  }
 }
 
 /* Kommentarene ligger ved siden av bildet, så de aldri dekker det brukeren peker på. */

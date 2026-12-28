@@ -1,5 +1,6 @@
 import type { Illustrasjon } from '../../dokument/skjema';
 import type { Illustrasjonsplass } from '../../geometri/plass';
+import { Bildeplass, redigeringsplass } from '../../illustrasjon/Bildeplass';
 import { Storflate } from '../../illustrasjon/Storflate';
 import { Tegneflate } from '../../illustrasjon/Tegneflate';
 import { erStor } from '../../illustrasjon/tilstand';
@@ -33,7 +34,8 @@ export function Bilde({
           {/* Holder av plassen, så dokumentet står i ro til brukeren kommer tilbake. */}
           <div style={{ width: `${plass.bredde}pt`, height: `${plass.hoyde}pt` }} />
           <Storflate
-            {...{ plass, navn, redaktor }}
+            {...{ navn, redaktor }}
+            plass={redigeringsplass(redaktor, data, plass)}
             id={data.id}
             knapper={<Tilbakeknapp redaktor={redaktor} />}
             liste={<Kommentarliste {...{ data, redaktor }} />}
@@ -45,7 +47,7 @@ export function Bilde({
         </>
       ) : (
         <>
-          <Tegneflate {...{ data, plass, visningszoom, ...felles }} />
+          <Bildeplass {...{ data, plass, visningszoom, ...felles }} />
           <Kommentarliste {...{ data, blokk, redaktor }} />
         </>
       )}

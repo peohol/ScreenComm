@@ -4,7 +4,9 @@ import { brukVerktoy, gjeldendeVerktoy, settUtseende } from '../../illustrasjon/
 import { reglerFor } from '../../illustrasjon/objekter/register';
 import type { Utseende } from '../../illustrasjon/objekter/regler';
 import { utseendeFor } from '../../illustrasjon/standardvalg';
+import { settStorrelse, valgtStorrelse } from '../../illustrasjon/storrelsevalg';
 import { erStor, tegningAv, VELG, valgtObjekt } from '../../illustrasjon/tilstand';
+import { beskjaeringskommandoer } from '../../kommandoer/beskjaering';
 import { bildekommandoer } from '../../kommandoer/bilde';
 import type { Kommando } from '../../kommandoer/kommando';
 import { storflatekommandoer } from '../../kommandoer/storflate';
@@ -18,6 +20,7 @@ import { enkeltverktoy, menyverktoy, type Verktoy, Verktoyrad } from '../Verktoy
 import './tegnelinje.css';
 import { strekprove, Valgrad } from './Valgrad';
 import {
+  BILDESTORRELSER,
   DEKKEVNER,
   HJORNER,
   SKRIFTSTORRELSER,
@@ -37,6 +40,7 @@ const FARGE = 4;
 /** Den store flaten er viktigst på smal skjerm, der bildet er lite. */
 const STOR = 8;
 const LUPE = 50;
+const BESKJAER = 12;
 const SENERE = 100;
 
 /**
@@ -46,6 +50,7 @@ const SENERE = 100;
 export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
   const { leggTilPeker, fjernPeker, dupliser, slettObjekt, ...andre } = objektkommandoer;
   const { redigerBilde, panorer } = storflatekommandoer;
+  const stor = erStor(redaktor.tilstand);
   const valgt = valgtObjekt(redaktor.tilstand);
   const erKommentar = valgt?.objekt.type === 'kommentar';
   const pekere = valgt?.objekt.type === 'tekstboks';
@@ -64,7 +69,7 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
     })),
     ...egenskaper(redaktor),
     enkel(lupe, 'syn', LUPE),
-    enkel(erStor(redaktor.tilstand) ? panorer : redigerBilde, 'syn', STOR),
+    enkel(stor ? panorer : redigerBilde, 'syn', STOR),
     ...(pekere ? [enkel(leggTilPeker, 'objekt', SENERE)] : []),
     ...(erKommentar
       ? [enkel(andre.kommentarOpp, 'objekt', SENERE), enkel(andre.kommentarNed, 'objekt', SENERE)]
@@ -72,7 +77,9 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
         ? [enkel(dupliser, 'objekt', SENERE)]
         : []),
     ...(valgt ? [enkel(slettObjekt, 'objekt', SLETT)] : []),
-    enkel(bildekommandoer.settInnBilde, 'sett-inn', SENERE),
+    enkel(beskjaeringskommandoer.beskjaer, 'bilde', BESKJAER),
+    ...(stor ? [] : [storrelse(redaktor)]),
+    enkel(bildekommandoer.settInnBilde, 'bilde', SENERE),
     ...(pekere ? bareIMer('flere', fjernPeker) : []),
     ...(valgt && !erKommentar ? bareIMer('flere', andre.flyttForover, andre.flyttBakover) : []),
     ...bareIMer('laas', laasretning),
@@ -98,6 +105,28 @@ function Verktoyknapp({ kommando, redaktor }: { kommando: Kommando; redaktor: Re
       }}
     />
   );
+}
+
+/** Hvor stort bildet er på arket. Zoom er noe annet og står for seg, ytterst til høyre. */
+function storrelse(redaktor: Redaktor): Verktoy {
+  const navn = 'Størrelse på arket';
+  return menyverktoy({
+    id: 'storrelse',
+    gruppe: 'bilde',
+    viktighet: SENERE - 2,
+    navn,
+    ikon: 'skaler',
+    grupper: () => [
+      <Valgrad
+        key="storrelse"
+        navn={navn}
+        valg={BILDESTORRELSER}
+        valgt={valgtStorrelse(redaktor.tilstand)}
+        vis={(andel) => (andel === null ? 'Auto' : `${100 * andel} %`)}
+        velg={(andel) => redaktor.utfor(settStorrelse(andel))}
+      />,
+    ],
+  });
 }
 
 /** Utseendet til det som er valgt eller skal tegnes. */
@@ -195,11 +224,23 @@ function egenskaper(redaktor: Redaktor): Verktoy[] {
     ...rad('dekkevne', 'Gjennomsiktighet', DEKKEVNER, (d) => (
       <span className="dekkprove" style={{ opacity: d, background: u.farge }} />
     )),
+    ...(har('forbindelse')
+      ? [
+          [
+            {
+              id: 'forbindelse',
+              navn: 'Strek til detaljen',
+              paa: u.forbindelse,
+              velg: () => sett({ forbindelse: !u.forbindelse }),
+            },
+          ],
+        ]
+      : []),
   ];
 
   const fargenavn = erBoks ? 'Farge på ramme og peker' : 'Farge';
   return [
-    meny('farge', FARGE, fargenavn, 'strekfarge', farge, fargeAv(u.farge)),
+    har('farge') && meny('farge', FARGE, fargenavn, 'strekfarge', farge, fargeAv(u.farge)),
     // Uten fyll viser ikonet hvit flate i ringen.
     har('fyll') && meny('fyll', SENERE, fyllnavn, 'fyllfarge', fyll, fargeAv(u.fyll ?? '#FFFFFF')),
     erBoks && meny('tekststorrelse', SENERE, 'Tekststørrelse', 'tekststorrelse', storrelse),

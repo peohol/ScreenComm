@@ -18,6 +18,8 @@ export const SYNSFELT = '[data-synsfelt]';
 export interface Sikte {
   /** Punktet som registreres, i kildepiksler. */
   punkt: Punkt;
+  /** Skjermpiksler per kildepiksel i tegningen. */
+  skala: number;
   /** Det lupen ikke skal dekke, på skjermen. */
   ved: Punkt;
   /** Der draget startet, på skjermen. */
@@ -28,19 +30,10 @@ export interface Sikte {
 }
 
 /** Viser det samme som tegningen, forstørret rundt punktet som registreres. */
-export function Lupe({
-  sikte,
-  skala,
-  children,
-}: {
-  sikte: Sikte;
-  /** Skjermpiksler per kildepiksel i tegningen. */
-  skala: number;
-  children: ReactNode;
-}) {
+export function Lupe({ sikte, children }: { sikte: Sikte; children: ReactNode }) {
   const flate = useRef<HTMLDivElement>(null);
   const retning = useRef<number | undefined>(undefined);
-  const { punkt, ved, fra, finger } = sikte;
+  const { punkt, skala, ved, fra, finger } = sikte;
 
   useLayoutEffect(() => {
     const e = flate.current;

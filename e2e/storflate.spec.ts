@@ -153,6 +153,26 @@ test('lupen slås på med bryteren, og Tab blir i den store flaten', async ({ pa
   expect(await page.evaluate(() => !!document.activeElement?.closest('figure'))).toBe(false);
 });
 
+test('beskjær i den store flaten med hånden på og av underveis', async ({ page }) => {
+  await medBilde(page);
+  const knapp = (name: string) => page.getByRole('button', { name, exact: true });
+  await knapp('Rediger bilde').click();
+  await knapp('Beskjær').click();
+  const info = page.locator('.beskjaeringsinfo');
+  await expect(info).toHaveText('1600 × 900 piksler');
+  await knapp('Flytt utsnittet').click();
+  await dra(page, [600, 400], [560, 420]);
+  await expect(info).toHaveText('1600 × 900 piksler');
+  await knapp('Flytt utsnittet').click();
+  await dra(page, [400, 300], [700, 500]);
+  await expect(info).not.toHaveText('1600 × 900 piksler');
+  await knapp('Ferdig').click();
+  await expect(info).toHaveCount(0);
+  await expect(flaten(page)).toBeVisible();
+  await tilbake(page).click();
+  await expect(knapp('Rediger bilde')).toBeVisible();
+});
+
 test.describe('smal skjerm', () => {
   const { defaultBrowserType: _, ...telefon } = devices['Pixel 7'];
   test.use(telefon);

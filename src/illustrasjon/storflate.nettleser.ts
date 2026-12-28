@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Objekt, Punkt, Rekt } from '../dokument/skjema';
+import type { Redaktor } from '../redigering/redaktor';
 import { visTestdokument } from '../test/nettleser';
 import {
   apne,
@@ -11,6 +12,7 @@ import {
   objekter,
   paaSkjermen,
   siste,
+  startBeskjaering,
 } from '../test/tegning';
 
 const BESKJAERING = { x: 200, y: 100, bredde: 1200, hoyde: 700 };
@@ -59,6 +61,14 @@ const kilden = (page: Page, p: Punkt): Promise<Punkt> =>
   }, p);
 const skala = async (page: Page) =>
   (await stedet(page, 1000, 0)).x / 1000 - (await stedet(page, 0, 0)).x / 1000;
+
+const vekslHaand = (page: Page) =>
+  page.evaluate(async () => {
+    const { velgHaand } = await import(
+      /* @vite-ignore */ '/src/illustrasjon/handlinger.ts' as string
+    );
+    (window as unknown as { redaktor: Redaktor }).redaktor.utfor(velgHaand);
+  });
 
 /** Ctrl og hjulet, så mange hakk. Negativt zoomer inn. */
 async function hjul(page: Page, sted: Punkt, hakk: number) {
@@ -218,7 +228,7 @@ test('lupen viser punktet en nummermarkør peker på, og ikke markøren', async 
     const sikte = await siktepunkt(page);
     await page.mouse.up();
     await page.keyboard.up('Alt');
-    expect(await punktet()).toEqual(naer(sikte.x, sikte.y, 0.02));
+    expect(await punktet()).toEqual(naer(sikte.x, sikte.y, 1));
     return sikte;
   };
   const ny = await draMedLupe({ x: 300, y: 300 }, { x: 420, y: 340 });
@@ -227,6 +237,106 @@ test('lupen viser punktet en nummermarkør peker på, og ikke markøren', async 
   // Flyttet ut over kanten blir den stående på bildet.
   const flyttet = await draMedLupe(ny, { x: -5, y: 400 });
   expect(flyttet.x).toBe(0);
+});
+
+test('beskjæringen treffer kanten lupen viser, og utsynet følger med', async ({ page }) => {
+  await apneStor(page, 'velg', { beskjaering: BESKJAERING });
+  await startBeskjaering(page);
+  // Hele originalen vises, og målene ligger oppå flaten.
+  const flate = await page.locator('.utsyn').boundingBox();
+  const [oppe, nede] = [await stedet(page, 0, 0), await stedet(page, 1600, 900)];
+  if (!flate) throw new Error('Mangler flaten');
+  expect(oppe.x).toBeGreaterThanOrEqual(flate.x);
+  expect(nede.x).toBeLessThanOrEqual(flate.x + flate.width);
+  const info = page.locator('.beskjaeringsinfo');
+  await expect(info).toHaveText('1200 × 700 piksler');
+  await expect(info).toBeInViewport({ ratio: 1 });
+
+  // Zoomer inn på hjørnet nede til høyre, og legger det på (1385, 777).
+  await hjul(page, await stedet(page, 1400, 800), -8);
+  const zoom = await skala(page);
+  const [fra, til] = [await stedet(page, 1400, 800), await stedet(page, 1385, 777)];
+  await page.keyboard.down('Alt');
+  // Litt ved siden av midten av håndtaket. Avstanden beholdes.
+  await page.mouse.move(fra.x + 5, fra.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(til.x + 5, til.y + 4, { steps: 4 });
+  await expect(lupen(page)).toBeVisible();
+  await expect(info).toHaveText('1185 × 677 piksler');
+  // Lupen viser det samme som flaten: også det som er dempet utenfor beskjæringen.
+  await expect(lupen(page).locator('.utenfor-utsnittet')).toHaveCount(1);
+  expect(await siktepunkt(page)).toEqual(naer(1385, 777, 3));
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  expect((await bildet(page)).beskjaering).toEqual({ x: 200, y: 100, bredde: 1185, hoyde: 677 });
+  // Zoomen er den samme etterpå, så neste kant kan tas med en gang.
+  expect(await skala(page)).toBeCloseTo(zoom, 6);
+
+  // Mellomrom flytter utsynet i stedet for beskjæringen.
+  const for_ = await stedet(page, 1000, 500);
+  await page.keyboard.down(' ');
+  await page.mouse.move(600, 400);
+  await page.mouse.down();
+  await page.mouse.move(570, 380, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up(' ');
+  expect(await stedet(page, 1000, 500)).toEqual(naer(for_.x - 30, for_.y - 20, 1));
+  // Det gjør hånden også.
+  await vekslHaand(page);
+  await page.mouse.move(570, 380);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 3 });
+  await page.mouse.up();
+  expect(await stedet(page, 1000, 500)).toEqual(naer(for_.x, for_.y, 1));
+  expect((await bildet(page)).beskjaering).toEqual({ x: 200, y: 100, bredde: 1185, hoyde: 677 });
+  await vekslHaand(page);
+
+  // Escape avslutter beskjæringen, og hele resultatet vises. Neste Escape går til dokumentet.
+  await page.keyboard.press('Escape');
+  await expect(info).toHaveCount(0);
+  await expect(flaten(page)).toBeVisible();
+  const [a, b] = [await stedet(page, 200, 100), await stedet(page, 1385, 777)];
+  expect(a.x).toBeGreaterThanOrEqual(flate.x);
+  expect(b.x).toBeLessThanOrEqual(flate.x + flate.width);
+  expect(b.x - a.x).toBeGreaterThan(flate.width * 0.6);
+  await page.keyboard.press('Escape');
+  await expect(flaten(page)).toHaveCount(0);
+});
+
+test('lupen viser den nye kanten når en beskjæring tegnes utenfor bildet', async ({ page }) => {
+  await apneStor(page, 'velg');
+  await startBeskjaering(page);
+  const [fra, til] = [await stedet(page, 1300, 300), await stedet(page, 1650, 600)];
+  await page.keyboard.down('Alt');
+  await page.mouse.move(fra.x, fra.y);
+  await page.mouse.down();
+  await page.mouse.move(til.x, til.y, { steps: 4 });
+  await expect.poll(async () => (await siktepunkt(page)).x).toBe(1600);
+  const { y } = await siktepunkt(page);
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  const { beskjaering: r } = await bildet(page);
+  expect(r.x + r.bredde).toBe(1600);
+  expect(r.y + r.hoyde).toBe(y);
+});
+
+test('utsnitt og sladd dekker det lupen viste', async ({ page }) => {
+  for (const verktoy of ['utsnitt', 'sladd']) {
+    await apneStor(page, verktoy);
+    const [fra, til] = [await stedet(page, 300, 200), await stedet(page, 620, 430)];
+    await page.keyboard.down('Alt');
+    await page.mouse.move(Math.round(fra.x), Math.round(fra.y));
+    await page.mouse.down();
+    await page.mouse.move(Math.round(til.x), Math.round(til.y), { steps: 4 });
+    await expect(lupen(page)).toBeVisible();
+    const sikte = await siktepunkt(page);
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    const nytt = await siste(page);
+    if (nytt?.type !== 'utsnitt' && nytt?.type !== 'sladd') throw new Error(`Mangler ${verktoy}`);
+    const r = nytt.type === 'utsnitt' ? nytt.kilde : nytt.rekt;
+    expect({ x: r.x + r.bredde, y: r.y + r.hoyde }).toEqual(naer(sikte.x, sikte.y, 1));
+  }
 });
 
 test('lupen følger håndtaket som flyttes med piltastene når bryteren er på', async ({ page }) => {
@@ -334,14 +444,40 @@ test('Tilbake går til samme sted i dokumentet', async ({ page }) => {
 test.describe('berøring', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 420, height: 800 } });
 
-  test('to fingre zoomer og flytter, og lupen kommer når en finger sikter', async ({ page }) => {
-    await apneStor(page, 'pil');
+  const fingre = async (page: Page) => {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...punkter: Punkt[]) =>
+    return (type: 'touchStart' | 'touchMove' | 'touchEnd', ...punkter: Punkt[]) =>
       cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: punkter.map((p, id) => ({ ...p, id })),
       });
+  };
+
+  test('en finger beskjærer, og lupen viser kanten den dekker', async ({ page }) => {
+    await apneStor(page, 'velg');
+    await startBeskjaering(page);
+    const send = await fingre(page);
+    // Kanten til høyre, midt på.
+    const kant = await stedet(page, 1600, 450);
+    await send('touchStart', kant);
+    await send('touchMove', { x: kant.x - 40, y: kant.y + 5 });
+    await send('touchMove', { x: kant.x - 120, y: kant.y + 12 });
+    await expect(lupen(page)).toBeVisible();
+    await expect.poll(async () => (await siktepunkt(page)).x).toBeLessThan(1400);
+    const sikte = await siktepunkt(page);
+    await send('touchEnd');
+    await expect(lupen(page)).toHaveCount(0);
+    expect((await bildet(page)).beskjaering).toEqual({
+      x: 0,
+      y: 0,
+      bredde: Math.round(sikte.x),
+      hoyde: 900,
+    });
+  });
+
+  test('to fingre zoomer og flytter, og lupen kommer når en finger sikter', async ({ page }) => {
+    await apneStor(page, 'pil');
+    const send = await fingre(page);
     const [a, b] = [
       { x: 150, y: 400 },
       { x: 250, y: 420 },

@@ -1,7 +1,8 @@
 import type { Command } from 'prosemirror-state';
-import { apneStor, lukkStor, velgVerktoy } from '../illustrasjon/handlinger';
+import { apneStor, lukkStor, velgHaand } from '../illustrasjon/handlinger';
 import { erStor, PANORER, tegningAv } from '../illustrasjon/tilstand';
 import { utsyn } from '../illustrasjon/utsyn';
+import { beskjaeringskommandoer } from './beskjaering';
 import type { Kommando } from './kommando';
 import type { Kontekstkilde } from './kontekst';
 import { visningskommandoer } from './visning';
@@ -50,7 +51,7 @@ export const storflatekommandoer = {
     navn: 'Flytt utsnittet',
     ikon: 'panorer',
     skriv: 'Mellomrom',
-    utfor: (state, dispatch) => erStor(state) && velgVerktoy(PANORER)(state, dispatch),
+    utfor: velgHaand,
     erPaa: (state) => erStor(state) && tegningAv(state).verktoy === PANORER,
   },
   zoomInnBilde: { ...zoomInn, id: 'zoom-inn-bilde', snarveier: ['+'], utfor: zoom(1) },
@@ -77,5 +78,10 @@ export const storflatekilde: Kontekstkilde = (mal, redaktor) => {
     return null;
   }
   const { tilpassBilde, enTilEnBilde, zoomInnBilde, zoomUtBilde, tilbake } = storflatekommandoer;
-  return [[tilpassBilde, enTilEnBilde], [zoomInnBilde, zoomUtBilde], [tilbake]];
+  return [
+    [beskjaeringskommandoer.beskjaer],
+    [tilpassBilde, enTilEnBilde],
+    [zoomInnBilde, zoomUtBilde],
+    [tilbake],
+  ];
 };

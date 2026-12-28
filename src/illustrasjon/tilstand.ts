@@ -7,12 +7,14 @@ import {
 } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Illustrasjon, Objekt } from '../dokument/skjema';
+import { type Sladd, sladderPerBilde } from '../geometri/synlighet';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { avledetAv } from '../redigering/avledet';
-import { type Angretrinn, finnIllustrasjon, illustrasjonsendring } from '../redigering/historikk';
+import { type Angretrinn, byttIllustrasjoner, finnIllustrasjon } from '../redigering/historikk';
+import { tilInnhold } from '../redigering/omforming';
 import { erIllustrasjon, illustrasjonI } from '../redigering/skjema';
 import { finnMarkering } from './markeringer';
-import { VERKTOY } from './objekter/register';
+import { finnVerktoy, VERKTOY } from './objekter/register';
 import type { Markering, Omgivelser } from './objekter/regler';
 import { lagreTegnevalg, lesTegnevalg, type Tegnevalg } from './standardvalg';
 
@@ -34,6 +36,8 @@ export interface Tegnetilstand {
   nytt: Objekt | null;
   /** Bredden på boksen følger teksten, til brukeren er ferdig med å skrive den første gangen. */
   autobredde: boolean;
+  /** Om brukeren beskjærer bildet. `haandtak` er da kanten piltastene flytter. */
+  beskjaerer: boolean;
   /** Bryteren som låser retning og proporsjoner, for den som ikke har Shift. */
   laast: boolean;
   /** Bryteren som holder lupen fremme, for den som ikke har Alt. */
@@ -51,6 +55,7 @@ export const INGEN_VALGT = {
   skriver: false,
   nytt: null,
   autobredde: false,
+  beskjaerer: false,
 } satisfies Tegneendring;
 
 const nokkel = new PluginKey<Tegnetilstand>('tegning');
@@ -84,14 +89,21 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
         if (byttet && naa && tr.docChanged && !finnIllustrasjon(gammel, naa.id)) {
           neste.verktoy = neste.valg.sisteVerktoy;
         }
-        if (neste.verktoy === PANORER && !neste.stor) neste.verktoy = VELG;
+        // Beskjæringen begynner med å dra i kantene, ikke med å flytte utsynet.
+        const begynner = neste.beskjaerer && !forrige.beskjaerer;
+        if (neste.verktoy === PANORER && (!neste.stor || begynner)) neste.verktoy = VELG;
         const tegner = neste.verktoy !== VELG && neste.verktoy !== PANORER;
-        if (tegner && neste.verktoy !== neste.valg.sisteVerktoy) {
+        const huskes = tegner && !finnVerktoy(neste.verktoy)?.engangs;
+        if (huskes && neste.verktoy !== neste.valg.sisteVerktoy) {
           neste.valg = { ...neste.valg, sisteVerktoy: neste.verktoy };
         }
         // Objektet kan være borte etter angring.
         const { valgt, nytt } = neste;
-        const finnes = valgt === nytt?.id || (naa && valgt && finnMarkering(naa, valgt));
+        const finnes =
+          valgt === null ||
+          valgt === nytt?.id ||
+          (naa && finnMarkering(naa, valgt)) ||
+          andresSladder(ny, naa).some((s) => s.id === valgt);
         return naa && finnes ? neste : { ...neste, ...INGEN_VALGT };
       },
     },
@@ -108,7 +120,7 @@ export const tegnetilstand = (maaler: Tekstmaaler) =>
   });
 
 function stoppMedMarkering({ state }: EditorView, hendelse: Event): boolean {
-  if (!valgtObjekt(state)) return false;
+  if (!valgtObjekt(state) && !tegningAv(state).beskjaerer) return false;
   hendelse.preventDefault();
   return true;
 }
@@ -135,9 +147,29 @@ export const settTegning = (tr: Transaction, endring: Tegneendring): Transaction
 export const medNytt = (ill: Illustrasjon, nytt: Objekt | null): Illustrasjon =>
   nytt ? { ...ill, objekter: [...ill.objekter, nytt] } : ill;
 
+/** Sladdene som gjelder bildet, men er lagret på en annen visning av det. */
+const andresSladder = ({ doc }: Pick<EditorState, 'doc'>, ill: Illustrasjon | null): Sladd[] =>
+  ill
+    ? (sladderPerBilde(tilInnhold(doc).blokker).get(ill.bildeId) ?? []).filter(
+        (s) => !ill.objekter.includes(s),
+      )
+    : [];
+
+/**
+ * Illustrasjonen med alle sladdene som gjelder bildet, slik at de kan velges og endres overalt
+ * der de synes. `tegneendring` sørger for at hver sladd fortsatt er lagret ett sted.
+ */
+export function medAlleSladder(state: EditorState, ill: Illustrasjon): Illustrasjon {
+  const andres = andresSladder(state, ill);
+  return andres.length > 0 ? { ...ill, objekter: [...andres, ...ill.objekter] } : ill;
+}
+
+const INGEN_FLATE = { bredde: 0, hoyde: 0 };
+
 export function omgivelserFor(state: EditorState, id: string): Omgivelser {
   const punkt = avledetAv(state).ombryting.plass.get(id)?.punkt ?? 1;
-  return { punkt, maaler: tegningAv(state).maaler };
+  const original = finnIllustrasjon(state, id)?.illustrasjon.kildestorrelse ?? INGEN_FLATE;
+  return { punkt, original, maaler: tegningAv(state).maaler };
 }
 
 export interface Valgt {
@@ -152,11 +184,16 @@ export function valgtObjekt(state: EditorState): Valgt | null {
   const aktiv = aktivIllustrasjon(state);
   if (!aktiv) return null;
   const tegning = tegningAv(state);
-  const illustrasjon = medNytt(aktiv, tegning.nytt);
+  const illustrasjon = medNytt(medAlleSladder(state, aktiv), tegning.nytt);
   const objekt = tegning.valgt && finnMarkering(illustrasjon, tegning.valgt);
   if (!objekt) return null;
   return { illustrasjon, objekt, tegning, omgivelser: omgivelserFor(state, aktiv.id) };
 }
+
+const likt = (a: Illustrasjon, b: Illustrasjon): boolean =>
+  a.objekter.length === b.objekter.length &&
+  a.objekter.every((o, i) => o === b.objekter[i]) &&
+  (Object.keys(a) as (keyof Illustrasjon)[]).every((k) => k === 'objekter' || a[k] === b[k]);
 
 /**
  * Den eneste veien fra tegningen til dokumentet. En ny tekstboks holdes utenfor til den har fått
@@ -169,19 +206,26 @@ export function tegneendring(
   tegning: Tegneendring = {},
   trinn: Angretrinn = 'nytt',
 ): Transaction {
+  const ill = finnIllustrasjon(state, id)?.illustrasjon;
+  if (!ill) return settTegning(state.tr, tegning);
   const nytt = aktivIllustrasjon(state)?.id === id ? tegningAv(state).nytt : null;
-  let ventende: Objekt | null = null;
-  const tr = illustrasjonsendring(
-    state,
-    id,
-    (ill) => {
-      const etter = endre(medNytt(ill, nytt));
-      ventende = etter.objekter.find((o) => o.id === nytt?.id && erTom(o)) ?? null;
-      return ventende ? ill : etter;
-    },
-    trinn,
+  const andres: readonly Objekt[] = andresSladder(state, ill);
+  const foer = medNytt(medAlleSladder(state, ill), nytt);
+  const etter = endre(foer);
+  const ventende = etter.objekter.find((o) => o.id === nytt?.id && erTom(o)) ?? null;
+
+  // En sladd fra en annen visning blir der den er til den endres. Da flyttes den hit.
+  const objekter = etter.objekter.filter((o) => o !== ventende && !andres.includes(o));
+  const neste = { ...etter, objekter };
+  const endrede = new Set(andres.filter((s) => !etter.objekter.includes(s)));
+  const eiere = tilInnhold(state.doc).blokker.flatMap((b) =>
+    b.type === 'illustrasjon' && b.objekter.some((o) => endrede.has(o))
+      ? [{ ...b, objekter: b.objekter.filter((o) => !endrede.has(o)) }]
+      : [],
   );
-  return settTegning(tr ?? state.tr, { ...(nytt && { nytt: ventende }), ...tegning });
+  const nye = [...(likt(neste, ill) ? [] : [neste]), ...eiere];
+  const tr = nye.length > 0 ? byttIllustrasjoner(state, nye, trinn) : state.tr;
+  return settTegning(tr, { ...(nytt && { nytt: ventende }), ...tegning });
 }
 
 export const erTom = (o: Markering): boolean => o.type === 'tekstboks' && o.tekst.trim() === '';

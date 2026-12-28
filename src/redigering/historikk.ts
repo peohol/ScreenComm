@@ -64,13 +64,25 @@ export function illustrasjonsendring(
 ): Transaction | null {
   const funnet = finnIllustrasjon(state, id);
   if (!funnet) return null;
-  const { pos, illustrasjon } = funnet;
-  const data = endre(illustrasjon);
-  if (data === illustrasjon) return null;
+  const data = endre(funnet.illustrasjon);
+  return data === funnet.illustrasjon ? null : byttIllustrasjoner(state, [data], trinn);
+}
 
-  const varValgt = state.selection instanceof NodeSelection && state.selection.from === pos;
-  const tr = state.tr.replaceWith(pos, pos + 1, skjema.node('illustrasjon', { data }));
-  if (varValgt) tr.setSelection(NodeSelection.create(tr.doc, pos));
+/** Setter inn nye verdier for illustrasjonene med samme id, i ett angretrinn. */
+export function byttIllustrasjoner(
+  state: EditorState,
+  nye: readonly Illustrasjon[],
+  trinn: Angretrinn,
+): Transaction {
+  const { tr, selection } = state;
+  for (const data of nye) {
+    const pos = finnIllustrasjon(state, data.id)?.pos;
+    if (pos === undefined) continue;
+    tr.replaceWith(pos, pos + 1, skjema.node('illustrasjon', { data }));
+  }
+  if (selection instanceof NodeSelection) {
+    tr.setSelection(NodeSelection.create(tr.doc, selection.from));
+  }
 
   const samle = trinn === 'nytt' ? null : trinn.samle;
   if (samle === null || samle !== nokkel.getState(state)) closeHistory(tr);

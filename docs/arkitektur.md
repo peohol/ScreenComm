@@ -46,8 +46,9 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | vise verktøy for det som er valgt | en `Verktoyrad` på plassen til `Tekstverktoy` i `App.tsx`. Det som ikke får plass, havner i «Mer» etter `viktighet` |
 | si noe kort til brukeren | `beskjed.vis` (`src/kommandoer/beskjed.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
-| legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. En nummermarkør er en `Markering` på linje med objektene, selv om den lagres blant kommentarene. `sikt` på begge sier hvilket punkt som registreres, så lupen viser det. Verktøylinje, tastatur, menyer og huskede valg følger etter |
-| endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
+| legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. En nummermarkør er en `Markering` på linje med objektene, selv om den lagres blant kommentarene. `sikt` på begge sier hvilket punkt som registreres, så lupen viser det. Verktøylinje, tastatur, menyer og huskede valg følger etter. `engangs` er for verktøy som ikke skal være valgt når neste bilde limes inn |
+| endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. `medAlleSladder` tar med sladdene fra andre visninger av bildet. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
+| beskjære | `medBeskjaering` og `flyttBeskjaering` i `src/geometri`, eller kommandoene i `src/illustrasjon/beskjaering` |
 | finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler, og `punkt` er ett punkt på arket i kildepiksler, for nye streker og skrift |
 | dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Et bilde med forklaring lages med `bildeoppsett`, og teksten med `skrivTekst`. Et nytt format legges til i `src/ui/deling/formater.ts` og får sin visning i `Forhandsvisning.tsx` |
 | hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
@@ -67,7 +68,7 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | `src/**/*.nettleser.ts` | `npm run e2e` | Moduler som trenger en ekte nettleser. `src/test/benk.tsx` viser eller eksporterer et dokument, og `menybenk.tsx` viser menyene uten appen |
 | `e2e/*.spec.ts` | `npm run e2e` | Brukerreiser i det ferdige bygget |
 
-`src/test/testdokument.ts` er felles testdokument, og `src/test/tegning.ts` åpner et bilde og regner mellom kilde og skjerm uten appens egen omregning. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
+`src/test/testdokument.ts` er felles testdokument, og `src/test/tegning.ts` tegner på et bilde med mus og zoom, og regner mellom kilde og skjerm uten appens egen omregning. `lesPdf` i `src/test/nettleser.ts` åpner ferdige filer i en uavhengig leser og gir tekst, plassering og rå piksler.
 
 ## Beslutninger
 
@@ -79,15 +80,21 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 
 **Numre lagres ikke.** `nummerer` regner dem ut fra rekkefølgen. Kommentarnumre løper gjennom hele dokumentet, så «kommentar 7» er entydig i en prompt.
 
-**Utklippstavlen får bare en referanse.** En kopiert illustrasjon ligger i minnet i fanen, og utklippstavlen får en tilfeldig nøkkel til den. Da røper den ikke det som er beskåret eller sladdet, og fremmed HTML kan ikke lage illustrasjoner. Prisen er at en illustrasjon ikke kan limes inn i en annen fane. Appen sier fra når noen prøver. Limes den inn i et annet dokument, følger alle sladdene for bildet med.
+**Utklippstavlen får bare en referanse.** En kopiert illustrasjon ligger i minnet i fanen, og utklippstavlen får en tilfeldig nøkkel til den. Da røper den ikke det som er beskåret eller sladdet, og fremmed HTML kan ikke lage illustrasjoner. Prisen er at en illustrasjon ikke kan limes inn i en annen fane. Appen sier fra når noen prøver.
 
-**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
+**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Er detaljen et utsnitt henter fra bildet, sladdet, er feltet svart også i utsnittet. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
+
+**Bare brukeren fjerner en sladd.** Sladden er lagret på én visning av bildet, men gjelder alle. Forsvinner den visningen, flytter `sladdevern.ts` sladden til en som står igjen, i samme angretrinn. Limes et bilde inn, får det med sladdene som gjaldt da det ble kopiert, unntatt dem dokumentet har fra før. Sladden kan velges og endres på alle visningene, og `tegneendring` flytter den da dit den ble endret.
+
+**Beskjæringen lagres underveis.** Hvert drag er ett angretrinn, så «Ferdig» bare lukker visningen og ingenting går tapt om den ikke trykkes. Mens det dras, vises hele originalen med det som faller utenfor. Bare visningen på arket bytter plass, så teksten under står i ro. Markeringer utenfor utsnittet blir liggende i dokumentet og kommer tilbake når bildet utvides.
+
+**Størrelsen på arket er ikke zoom.** `visningsbredde` er bredden bildet har på arket, i punkt, og følger med i eksporten. Den endres bare med håndtaket på hjørnet av bildet og valgene i linjen. Beskjæres bildet, endres bredden tilsvarende, så innholdet ikke blir forstørret.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 
 **Halvferdig lagres ikke.** Et drag er en ren funksjon fra punktene til en ny illustrasjon og meldes inn når det slippes. En ny tekstboks ligger i visningstilstanden til den har fått tekst. Dermed etterlater avbrutte forsøk ingenting i dokumentet eller historikken. Ferdig tekst går inn ved hvert tastetrykk.
 
-**Den store flaten er samme tegneflate.** `Tegneflate` tegner det `plass.ramme` sier. I dokumentet er det hele illustrasjonen, i stor flate et vindu mot kilden (`plassIUtsyn`). Zoom er derfor bare et annet vindu, og verktøy, håndtak og lupe vet ikke om det. Flaten ligger i nettleserens topplag, men er fortsatt inne i illustrasjonen i dokumentet. Tastatur, menyer, innliming og angring er dermed de samme, og flaten lukkes av seg selv når utvalget forlater bildet.
+**Den store flaten er samme tegneflate.** `Tegneflate` tegner det `plass.ramme` sier. I dokumentet er det hele illustrasjonen, i stor flate et vindu mot kilden (`plassIUtsyn`). Zoom er derfor bare et annet vindu, og verktøy, håndtak og lupe vet ikke om det. Mens bildet beskjæres, er `ramme` hele originalen begge steder (`redigeringsplass`). Flaten ligger i nettleserens topplag, men er fortsatt inne i illustrasjonen i dokumentet. Tastatur, menyer, innliming og angring er dermed de samme, og flaten lukkes av seg selv når utvalget forlater bildet.
 
 **Lupen viser det som blir registrert.** Den spør draget om punktet (`Gest.sikt`), ikke pekeren, så låst retning og avstanden fra midten av et håndtak er regnet med. Den tegner de samme elementene som bildet, uten markøren som ellers ville dekket punktet. Ved berøring kommer den av seg selv, fordi fingeren dekker målet.
 

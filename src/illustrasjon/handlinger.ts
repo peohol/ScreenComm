@@ -1,10 +1,12 @@
+import { chainCommands } from 'prosemirror-commands';
 import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { medNyeIder, nyId } from '../dokument/lag';
 import type { Illustrasjon } from '../dokument/skjema';
+import { paaBildet } from '../geometri/beskjaering';
 import type { Angretrinn } from '../redigering/historikk';
 import { finnIllustrasjon } from '../redigering/historikk';
+import { avsluttBeskjaering, beskjaerer, flyttMedPil } from './beskjaering/handlinger';
 import { leggTil, medObjekt, uten } from './markeringer';
-import { paaBildet } from './objekter/kommentar';
 import { finnVerktoy, reglerFor } from './objekter/register';
 import type { Markering, Utseende } from './objekter/regler';
 import { medNyPeker, medTekst, NY_PEKER } from './objekter/tekstboks';
@@ -15,6 +17,7 @@ import {
   erTom,
   INGEN_VALGT,
   omgivelserFor,
+  PANORER,
   settTegning,
   type Tegneendring,
   tegneendring,
@@ -59,13 +62,16 @@ export const paaValgt =
     return true;
   };
 
-export const slett = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
+const slettValgt = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
   if (objekt.type === 'tekstboks' && objekt.pekere.some((p) => p.id === tegning.haandtak)) {
     const pekere = objekt.pekere.filter((p) => p.id !== tegning.haandtak);
     return { ill: medObjekt(ill, { ...objekt, pekere }), tegning: { haandtak: null } };
   }
   return { ill: uten(ill, objekt), tegning: INGEN_VALGT };
 });
+
+/** Under beskjæringen er det ingen markering valgt, og tasten skal ikke fjerne hele bildet. */
+export const slett: Command = chainCommands(beskjaerer, slettValgt);
 
 /** Fjerner den valgte pekeren, eller den eneste. */
 export const fjernPeker = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
@@ -118,8 +124,11 @@ const flyttLag = (retning: 1 | -1) =>
 export const flyttForover = flyttLag(1);
 export const flyttBakover = flyttLag(-1);
 
-/** Flytter objektet, eller håndtaket som har fokus, i kildepiksler. */
-export const flytt = (dx: number, dy: number) =>
+/** Flytter objektet, håndtaket som har fokus, eller beskjæringen, i kildepiksler. */
+export const flytt = (dx: number, dy: number): Command =>
+  chainCommands(flyttMedPil(dx, dy), flyttValgt(dx, dy));
+
+const flyttValgt = (dx: number, dy: number) =>
   paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) => {
     const regler = reglerFor(objekt);
     const haandtak = regler.haandtak(objekt, omgivelser).find((h) => h.id === tegning.haandtak);
@@ -179,6 +188,15 @@ export const velgVerktoy =
     return true;
   };
 
+/** Hånden i den store flaten. Beskjæringen fortsetter, og der slår samme knapp hånden av igjen. */
+export const velgHaand: Command = (state, dispatch) => {
+  if (!erStor(state)) return false;
+  if (!beskjaerer(state)) return velgVerktoy(PANORER)(state, dispatch);
+  const verktoy = tegningAv(state).verktoy === PANORER ? VELG : PANORER;
+  dispatch?.(settTegning(state.tr, { verktoy }));
+  return true;
+};
+
 /** Gjør illustrasjonen aktiv om den ikke er det, og bytter hva som er valgt i den. */
 const velgI =
   (illustrasjonId: string, valg: Tegneendring): Command =>
@@ -217,8 +235,9 @@ export const lukkStor: Command = (state, dispatch) => {
 
 /** Ett steg tilbake: fra skriving til boksen, fra objektet til ingen valgt, fra verktøyet til velg
  * og fra den store flaten til dokumentet. */
-export const avbryt: Command = (state, dispatch) => {
+export const avbryt: Command = (state, dispatch, visning) => {
   if (!aktivIllustrasjon(state)) return false;
+  if (beskjaerer(state)) return avsluttBeskjaering(state, dispatch, visning);
   const { valgt, skriver, verktoy } = tegningAv(state);
   if (skriver) return velgFerdigBoks(state, dispatch);
   if (valgt) dispatch?.(settTegning(state.tr, INGEN_VALGT));
@@ -277,9 +296,12 @@ export const settInn = (illustrasjonId: string, objekt: Markering, autobredde = 
   };
 };
 
-/** Enter på det som har fokus: skriv i boksen, eller lag pekeren. */
-export const aktiver: Command = (state, dispatch) =>
-  (tegningAv(state).haandtak === NY_PEKER ? leggTilPeker : redigerTekst)(state, dispatch);
+/** Enter på det som har fokus: skriv i boksen, lag pekeren, eller avslutt beskjæringen. */
+export const aktiver: Command = (state, dispatch, visning) =>
+  chainCommands(
+    avsluttBeskjaering,
+    tegningAv(state).haandtak === NY_PEKER ? leggTilPeker : redigerTekst,
+  )(state, dispatch, visning);
 
 /** Setter et ferdig objekt midt i bildet, for den som ikke tegner med peker. */
 export const brukVerktoy =

@@ -66,6 +66,36 @@
   box-shadow: 0 0 0 calc(2 * var(--bredde)) #ffffffb3;
 }
 
+/* Skråstreker viser at feltet er en sladd og ikke et svart rektangel. De blir ikke med i det som deles. */
+.objekt[data-type="sladd"] {
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 calc(5px / var(--visningszoom, 1)),
+    #ffffff3d calc(5px / var(--visningszoom, 1)) calc(6px / var(--visningszoom, 1))
+  );
+}
+
+:is(.tegning, .lupe) .svak {
+  opacity: 0.4;
+}
+
+.objekt[data-skjult] {
+  outline: var(--bredde) dashed var(--blekk);
+  box-shadow: 0 0 0 calc(2 * var(--bredde)) #ffffffb3;
+}
+
+.objekt[data-skjult] > span {
+  position: absolute;
+  inset: auto auto calc(100% + 3 * var(--bredde)) 0;
+  padding: 0.15em 0.6em;
+  border-radius: 0.4em;
+  background: var(--blekk);
+  color: var(--ark);
+  font: calc(var(--tekst-xs) / var(--visningszoom, 1)) / var(--linje-ui) var(--skrift-ui);
+  white-space: nowrap;
+}
+
 .objekt:focus-visible {
   outline: calc(2 * var(--bredde)) solid var(--blekk);
   box-shadow: 0 0 0 calc(4 * var(--bredde)) var(--tusj);

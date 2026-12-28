@@ -24,6 +24,9 @@
     border-radius: var(--hjorne-m);
     background: none;
     color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 
     &:hover {
       background: var(--peker-over);

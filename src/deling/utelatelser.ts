@@ -1,6 +1,7 @@
 import { nummerer } from '../dokument/nummerering';
 import { snitt } from '../dokument/rekt';
 import type { Blokk, Illustrasjon, Objekttype } from '../dokument/skjema';
+import { erBeskaaret } from '../geometri/beskjaering';
 import { synligeIllustrasjoner } from '../geometri/innhold';
 import type { Skjultarsak } from '../geometri/synlighet';
 
@@ -34,8 +35,8 @@ export function utelatelser(blokker: readonly Blokk[]): Utelatelse[] {
     const synlighet = blokk.type === 'illustrasjon' && synligheter.get(blokk.id);
     if (!synlighet) return [];
     const { synlig, skjult } = synlighet;
-    const { beskjaering: b, kildestorrelse: k } = blokk;
-    const beskaaret = b.x > 0 || b.y > 0 || b.bredde < k.bredde || b.hoyde < k.hoyde;
+    const { beskjaering: b } = blokk;
+    const beskaaret = erBeskaaret(blokk);
     const sladder = synlig.objekter.filter((o) => o.type === 'sladd' && snitt(o.rekt, b)).length;
     if (!beskaaret && sladder === 0 && skjult.size === 0) return [];
 

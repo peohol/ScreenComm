@@ -18,7 +18,7 @@ import { SYNSFELT } from './Lupe';
 import { reglerFor } from './objekter/register';
 import './storflate.css';
 import { flateTil } from './Tegneflate';
-import { erStor, PANORER, tegningAv, valgtObjekt } from './tilstand';
+import { aktivIllustrasjon, erStor, PANORER, tegningAv, valgtObjekt } from './tilstand';
 import { utsyn } from './utsyn';
 
 /** Så mye ett hakk på musehjulet, eller en bevegelse på styreflaten, kan endre zoomen. */
@@ -55,7 +55,7 @@ export function Storflate({
   const [storrelse, settStorrelse] = useState<Storrelse | null>(null);
   const [mellomrom, settMellomrom] = useState(false);
   const a = useSyncExternalStore(utsyn.lytt, utsyn.hent);
-  const { verktoy, haandtak, skriver } = tegningAv(redaktor.tilstand);
+  const { verktoy, haandtak, skriver, beskjaerer } = tegningAv(redaktor.tilstand);
   const valgt = valgtObjekt(redaktor.tilstand);
 
   const maal = useEffectEvent((bord: Element) => {
@@ -98,7 +98,15 @@ export function Storflate({
     };
   }, [id, redaktor]);
 
-  useLayoutEffect(() => utsyn.settRamme(plass.ramme), [plass.ramme]);
+  // plassForHele lager en ny ramme hver gang.
+  const { x, y, bredde, hoyde } = plass.ramme;
+  useLayoutEffect(() => utsyn.settRamme({ x, y, bredde, hoyde }), [x, y, bredde, hoyde]);
+
+  // Hele originalen skal synes når beskjæringen begynner, og hele resultatet når den er ferdig eller
+  // angres. Underveis beholdes zoomen, så en kant kan plasseres nøyaktig.
+  const omriss = beskjaerer ? null : aktivIllustrasjon(redaktor.tilstand)?.beskjaering;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: bare når det som vises, er et annet
+  useLayoutEffect(() => utsyn.tilpass(), [omriss]);
 
   // Bildet sto i ro mens brukeren skrev. Nå kan det følge flaten igjen.
   useLayoutEffect(() => {
@@ -116,7 +124,7 @@ export function Storflate({
       .find((h) => h.id === haandtak);
     const rekt: Rekt = fokusert
       ? { ...fokusert.punkt, bredde: 0, hoyde: 0 }
-      : flateTil(objekt, plass.markorradius);
+      : flateTil(objekt, plass.markorradius, valgt.illustrasjon.beskjaering);
     utsyn.vis(rekt, skriver);
   }, [objekt, haandtak, skriver, storrelse]);
 

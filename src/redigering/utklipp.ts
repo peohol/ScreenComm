@@ -1,7 +1,8 @@
 import { DOMParser, DOMSerializer, Fragment, type Node, Slice } from 'prosemirror-model';
-import { medNyeIder, nyId } from '../dokument/lag';
+import { nyId } from '../dokument/lag';
+import { likeRekter } from '../dokument/rekt';
 import type { Illustrasjon } from '../dokument/skjema';
-import { type Sladd, sladderPerBilde } from '../geometri/synlighet';
+import type { Sladd } from '../geometri/synlighet';
 import { erIllustrasjon, illustrasjonI, skjema } from './skjema';
 import { Listeserialisator } from './tekstutklipp';
 
@@ -72,30 +73,42 @@ export class Utklipp {
   }
 
   /**
-   * Utsnittet slik det kan settes inn i et annet dokument, med originalfilene. En sladd gjelder
-   * alle visninger av bildet, så de som sto på andre illustrasjoner, må følge med.
+   * Det som trengs for å sette inn utsnittet, også om noe annet kopieres i mellomtiden.
+   *
+   * En sladd gjelder alle visninger av bildet. Derfor settes utsnittet inn med alle sladdene som
+   * gjaldt da det ble kopiert, unntatt dem `finnes` sier at dokumentet allerede har.
    */
-  async forAnnetDokument(utsnitt: Slice): Promise<{ utsnitt: Slice; originaler: Blob[] }> {
-    const kopier = new Map([...this.#kopier.values()].map((k) => [k.data.bildeId, k]));
-    const medfulgte = sladderPerBilde(illustrasjonerI(utsnitt));
-    const originaler: Promise<Blob>[] = [];
-    const noder = utsnitt.content.content.map((node) => {
-      if (!erIllustrasjon(node)) return node;
-      const data = illustrasjonI(node);
-      const kopi = kopier.get(data.bildeId);
-      if (!kopi) return node;
-      kopier.delete(data.bildeId);
-      originaler.push(kopi.original);
-      const mangler = kopi.sladder.filter((s) => !medfulgte.get(data.bildeId)?.includes(s));
-      const objekter = [...data.objekter, ...medNyeIder(mangler)];
-      return skjema.node('illustrasjon', { data: { ...data, objekter } });
-    });
+  hent(utsnitt: Slice): {
+    originaler: () => Promise<Blob[]>;
+    medSladder: (finnes: (bildeId: string) => readonly Sladd[]) => Slice;
+  } {
+    const brukt = new Set(illustrasjonerI(utsnitt).map((ill) => ill.bildeId));
+    const kopier = new Map(
+      [...this.#kopier.values()]
+        .filter((k) => brukt.has(k.data.bildeId))
+        .map((k) => [k.data.bildeId, k]),
+    );
     return {
-      utsnitt: new Slice(Fragment.from(noder), utsnitt.openStart, utsnitt.openEnd),
-      originaler: await Promise.all(originaler),
+      originaler: () => Promise.all([...kopier.values()].map((k) => k.original)),
+      medSladder: (finnes) => {
+        const satt = new Set<string>();
+        const noder = utsnitt.content.content.map((node) => {
+          if (!erIllustrasjon(node)) return node;
+          const data = illustrasjonI(node);
+          const forste = !satt.has(data.bildeId);
+          satt.add(data.bildeId);
+          const gjaldt = (forste && kopier.get(data.bildeId)?.sladder) || [];
+          const mangler = gjaldt.filter((s) => !finnes(data.bildeId).some((f) => sammeSladd(f, s)));
+          const objekter = [...mangler, ...data.objekter.filter((o) => o.type !== 'sladd')];
+          return skjema.node('illustrasjon', { data: { ...data, objekter } });
+        });
+        return new Slice(Fragment.from(noder), utsnitt.openStart, utsnitt.openEnd);
+      },
     };
   }
 }
+
+const sammeSladd = (a: Sladd, b: Sladd) => a.id === b.id || likeRekter(a.rekt, b.rekt);
 
 export function illustrasjonerI({ content }: Slice): Illustrasjon[] {
   return content.content.filter(erIllustrasjon).map(illustrasjonI);

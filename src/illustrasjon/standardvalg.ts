@@ -24,6 +24,7 @@ const skjema = v.object({
         hjorneradius: v.pipe(v.number(), v.minValue(0), v.maxValue(200)),
         spisser: v.picklist(['ingen', 'slutt', 'begge']),
         skriftstorrelse: maal,
+        forbindelse: v.boolean(),
       }),
     ),
   ),

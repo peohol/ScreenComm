@@ -67,7 +67,23 @@ export async function dra(page: Page, kilde: [number, number][], slipp = true) {
   if (slipp) await page.mouse.up();
 }
 
-export const naer = (x: number, y: number, slingring: number) => ({
-  x: expect.closeTo(x, slingring),
-  y: expect.closeTo(y, slingring),
+/** Så mange desimaler skal stemme. -1 er på nærmeste tier. */
+export const naer = (x: number, y: number, desimaler: number) => ({
+  x: expect.closeTo(x, desimaler),
+  y: expect.closeTo(y, desimaler),
 });
+
+/** Zoomer hele arket, slik visningen i appen gjør. Må vinne over målene appen selv setter. */
+export const settZoom = (page: Page, zoom: number) =>
+  page.addStyleTag({
+    content: `.bunke{transform:scale(${zoom})!important;--visningszoom:${zoom}!important}`,
+  });
+
+/** Slår beskjæringen av eller på for det valgte bildet. */
+export const startBeskjaering = (page: Page) =>
+  page.evaluate(async () => {
+    const { vekslBeskjaering } = await import(
+      /* @vite-ignore */ '/src/illustrasjon/beskjaering/handlinger.ts' as string
+    );
+    (window as unknown as { redaktor: Redaktor }).redaktor.utfor(vekslBeskjaering);
+  });

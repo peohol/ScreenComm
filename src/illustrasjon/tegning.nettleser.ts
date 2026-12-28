@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Illustrasjon, Objekt, Punkt } from '../dokument/skjema';
-import { apne, dra, naer, objekter, paaSkjermen, siste } from '../test/tegning';
+import { apne, dra, naer, objekter, paaSkjermen, settZoom, siste } from '../test/tegning';
 import { testdokument } from '../test/testdokument';
 
 for (const { zoom, tetthet } of [
@@ -14,9 +14,7 @@ for (const { zoom, tetthet } of [
     test('streken treffer punktet pekeren viser, og spissen kan flyttes', async ({ page }) => {
       const beskjaering = { x: 200, y: 100, bredde: 1200, hoyde: 700 };
       await apne(page, 'pil', { beskjaering });
-      await page.addStyleTag({
-        content: `.bunke{transform:scale(${zoom});transform-origin:0 0;--visningszoom:${zoom}}`,
-      });
+      await settZoom(page, zoom);
       await dra(page, [
         [300, 200],
         [450, 330],
