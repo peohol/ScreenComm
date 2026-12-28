@@ -1,7 +1,8 @@
 import {
+  type ComponentProps,
   Fragment,
   type KeyboardEvent,
-  type ReactNode,
+  type ReactElement,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,9 +20,10 @@ export interface Verktoy {
   viktighet: number;
   /** Bredden utover en vanlig ikonknapp, i piksler. */
   ekstra?: number;
-  knapp: ReactNode;
+  /** Uten knapp ligger valget alltid i «Mer». */
+  knapp?: ReactElement;
   /** Det samme i «Mer»-menyen, når knappen ikke får plass. */
-  mer: () => Menygruppe;
+  mer: () => readonly Menygruppe[];
 }
 
 /** En handling fra registeret som vanlig ikonknapp. */
@@ -35,17 +37,37 @@ export const enkeltverktoy = (
   gruppe,
   viktighet,
   knapp: <Kommandoknapp kommando={kommando} redaktor={redaktor} />,
-  mer: () => [fraKommando(kommando, redaktor)],
+  mer: () => [[fraKommando(kommando, redaktor)]],
+});
+
+/** En meny med valg. Får knappen ikke plass, står valgene rett i «Mer». */
+export const menyverktoy = ({
+  id,
+  gruppe,
+  viktighet,
+  ...meny
+}: Pick<Verktoy, 'id' | 'gruppe' | 'viktighet'> &
+  Pick<ComponentProps<typeof Menyknapp>, 'navn' | 'ikon' | 'pek' | 'grupper'>): Verktoy => ({
+  id,
+  gruppe,
+  viktighet,
+  knapp: <Menyknapp {...meny} />,
+  mer: meny.grupper,
 });
 
 const LUFT = 2;
 const SKILLE = 13;
 
-/** Verktøyene det er plass til. Kommer ikke alle med, er plassen til «Mer» trukket fra. */
+/**
+ * Verktøyene det er plass til. Kommer ikke alle med, er plassen til «Mer» trukket fra.
+ *
+ * @param medMer «Mer» vises uansett, fordi den også har valg uten egen knapp.
+ */
 export function faarPlass(
   verktoy: readonly Pick<Verktoy, 'id' | 'gruppe' | 'viktighet' | 'ekstra'>[],
   plass: number,
   knapp: number,
+  medMer = false,
 ): ReadonlySet<string> {
   const bredde = (med: typeof verktoy) =>
     med.reduce(
@@ -57,11 +79,11 @@ export function faarPlass(
       0,
     );
   const ider = (med: typeof verktoy) => new Set(med.map((v) => v.id));
-  if (bredde(verktoy) <= plass) return ider(verktoy);
+  if (!medMer && bredde(verktoy) <= plass) return ider(verktoy);
   let med = [...verktoy];
   for (const { id } of verktoy.toSorted((a, b) => b.viktighet - a.viktighet)) {
-    med = med.filter((v) => v.id !== id);
     if (bredde(med) + SKILLE + knapp <= plass) break;
+    med = med.filter((v) => v.id !== id);
   }
   return ider(med);
 }
@@ -87,7 +109,8 @@ export function Verktoyrad({ navn, verktoy }: { navn: string; verktoy: readonly 
     return () => vakt.disconnect();
   }, []);
 
-  const synlige = faarPlass(verktoy, plass, knapp);
+  const medKnapp = verktoy.filter((v) => v.knapp);
+  const synlige = faarPlass(medKnapp, plass, knapp, medKnapp.length < verktoy.length);
   const vist = verktoy.filter((v) => synlige.has(v.id));
   const resten = verktoy.filter((v) => !synlige.has(v.id));
   useEttTabstopp(rad);
@@ -117,13 +140,14 @@ export function Verktoyrad({ navn, verktoy }: { navn: string; verktoy: readonly 
               const grupper: Menygruppe[] = [];
               let forrige: string | null = null;
               for (const v of resten) {
-                const valg = v.mer();
+                const [forste, ...flere] = v.mer();
                 const siste = grupper.at(-1);
-                if (Array.isArray(valg) && Array.isArray(siste) && forrige === v.gruppe) {
-                  grupper[grupper.length - 1] = [...siste, ...valg];
-                } else {
-                  grupper.push(valg);
+                if (Array.isArray(forste) && Array.isArray(siste) && forrige === v.gruppe) {
+                  grupper[grupper.length - 1] = [...siste, ...forste];
+                } else if (forste) {
+                  grupper.push(forste);
                 }
+                grupper.push(...flere);
                 forrige = v.gruppe;
               }
               return grupper;

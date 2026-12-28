@@ -2,13 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
+import { markeringskilde } from '../kommandoer/tegning';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
-import { erIllustrasjon } from '../redigering/skjema';
 import { Beskjed } from './Beskjed';
-import { Bildeverktoy } from './Bildeverktoy';
 import { Eksportknapp } from './deling/Eksportknapp';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
 import { Dokumentlinje } from './dokumenter/Dokumentlinje';
@@ -19,6 +19,7 @@ import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
 import { useSmalSkjerm, useSynligFlate } from './skall';
 import { Tekstverktoy } from './Tekstverktoy';
+import { Tegnelinje } from './tegning/Tegnelinje';
 import { Verktoytips } from './Verktoytips';
 import { Visningsvalg } from './Visningsvalg';
 
@@ -33,6 +34,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
       snarveier,
       vedBildefeil,
       illustrasjonsvisning: fester.lagVisning,
+      utvidelser: [tegnetilstand(maaler)],
       leggTilBilde: (blob) => okt.leggTilBilde(blob),
       bildeadresse: (id) => okt.bildeadresse(id),
       hentOriginal: (id) => okt.hentOriginal(id),
@@ -41,6 +43,9 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
   );
   return { maaler, fester, redaktor };
 }
+
+/** Det mest bestemte først. */
+const KILDER = [markeringskilde];
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
 
@@ -81,8 +86,8 @@ function Arbeid({
         <Kommandoknapp kommando={kommandoer.angre} redaktor={redaktor} />
         <Kommandoknapp kommando={kommandoer.gjorOm} redaktor={redaktor} />
       </div>
-      {erIllustrasjon(redaktor.valgtBlokk) ? (
-        <Bildeverktoy redaktor={redaktor} />
+      {aktivIllustrasjon(redaktor.tilstand) ? (
+        <Tegnelinje redaktor={redaktor} />
       ) : (
         <Tekstverktoy redaktor={redaktor} smal={smal} />
       )}
@@ -95,9 +100,9 @@ function Arbeid({
         />
       </div>
       <Varsel okt={okt} handlinger={handlinger} />
-      <Skriveflate {...{ redaktor, fester, maaler }} bildeadresse={(id) => okt.bildeadresse(id)} />
+      <Skriveflate {...{ redaktor, fester }} bildeadresse={(id) => okt.bildeadresse(id)} />
       <Beskjed />
-      <Kontekstmeny redaktor={redaktor} />
+      <Kontekstmeny redaktor={redaktor} kilder={KILDER} />
       <Verktoytips />
     </div>
   );

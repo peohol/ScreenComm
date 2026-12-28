@@ -54,7 +54,7 @@ export function Tekstverktoy({ redaktor, smal }: { redaktor: Redaktor; smal: boo
           )}
         </Menyknapp>
       ),
-      mer: () => meny(Object.values(stilkommandoer)),
+      mer: () => [meny(Object.values(stilkommandoer))],
     },
     enkel(kommandoer.fet, 'tegn', 2),
     enkel(kommandoer.kursiv, 'tegn', 9),
@@ -78,7 +78,7 @@ export function Tekstverktoy({ redaktor, smal }: { redaktor: Redaktor; smal: boo
           <Ikon navn="vinkel-ned" liten />
         </Menyknapp>
       ),
-      mer: sidevalg,
+      mer: () => [sidevalg()],
     },
   ];
   return <Verktoyrad navn="Tekst" verktoy={verktoy} />;
@@ -119,6 +119,6 @@ function fargeverktoy(navn: Fargemerke, redaktor: Redaktor, viktighet: number): 
         />
       </span>
     ),
-    mer: () => palett(kommando.navn),
+    mer: () => [palett(kommando.navn)],
   };
 }

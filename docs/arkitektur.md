@@ -20,7 +20,7 @@ utklipp ─► redigering ─► Dokument ─► synlighet ─► tegning ─►
 | `src/gjengivelse`  | Tekstmål, tegneelementer og ombryting til ark. Kan kjøres uten skjerm                  | geometri                |
 | `src/redigering`   | ProseMirror-oppsett, omforming til og fra `Dokument`, felles angrehistorikk            | dokument                |
 | `src/illustrasjon` | Tegneverktøy, håndtak, lupe og stor redigeringsflate                                   | redigering, gjengivelse |
-| `src/kommandoer`   | Ett register over handlinger: navn, ikon, snarvei, når de er tilgjengelige             | redigering              |
+| `src/kommandoer`   | Ett register over handlinger: navn, ikon, snarvei, når de er tilgjengelige             | illustrasjon            |
 | `src/lagring`      | IndexedDB, autolagring, flere faner, arbeidsfil                                        | dokument                |
 | `src/deling`       | Klargjøring av tillatt innhold, PDF, PNG, Markdown og prompt                           | gjengivelse             |
 | `src/ui`           | Skall, verktøylinje, menyer og dialoger                                                | alle                    |
@@ -46,7 +46,9 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 | vise verktøy for det som er valgt | en `Verktoyrad` på plassen til `Tekstverktoy` i `App.tsx`. Det som ikke får plass, havner i «Mer» etter `viktighet` |
 | si noe kort til brukeren | `beskjed.vis` (`src/kommandoer/beskjed.ts`) |
 | legge til en objekttype eller endre hvordan den ser ut | `tegnillustrasjon.ts` for tegningen, `former.ts` for omfanget og `synlighet.ts` for reglene. Skjerm og eksport følger etter |
-| finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler |
+| legge til et tegneverktøy | en fil i `src/illustrasjon/objekter`, tatt med i `register.ts` der. `Verktoy` sier hva et drag lager, `Objektregler` hvordan objektet treffes, flyttes og får håndtak. Verktøylinje, tastatur, menyer og huskede valg følger etter |
+| endre den valgte markeringen, eller lese verktøy og valgt objekt | `src/illustrasjon/handlinger.ts` og `tilstand.ts`. Tilstanden ligger i et ProseMirror-tillegg, så alt er vanlige kommandoer |
+| finne størrelsen en illustrasjon har på arket | `Ombryting.plass`. `tilArk` regner fra kildepiksler, og `punkt` er ett punkt på arket i kildepiksler, for nye streker og skrift |
 | dele noe | `klargjorForDeling`. Tegn elementene i `Ombryting.ark` eller fra `tegnIllustrasjon`, på et lerret med `tegnPaaLerret`. Bilder hentes bare fra `Delingsgrunnlag.bilde`, og en `Delingsfeil` stopper delingen. Nye formater får plass i `Eksportvindu` |
 | hente en stor del av appen i bakgrunnen | `etterlast` i `src/ui`. Den tåler at en ny versjon er publisert mens fanen er åpen |
 | vise dokumenttekst | `skriftstabel(familie)` som `font-family`, og `TABULATOR` som `tab-size` i em |
@@ -76,6 +78,8 @@ Bygg videre på disse. Endres et av dem, må de som bruker det, få vite det.
 **Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. En sladd gjelder alle visninger av samme bildekilde i dokumentet. Hent derfor synligheten fra `redaktor.avledet.synlighet` eller `synligeIllustrasjoner`, som samler sladdene. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
+
+**Halvferdig lagres ikke.** Et drag er en ren funksjon fra punktene til en ny illustrasjon og meldes inn når det slippes. En ny tekstboks ligger i visningstilstanden til den har fått tekst. Dermed etterlater avbrutte forsøk ingenting i dokumentet eller historikken. Ferdig tekst går inn ved hvert tastetrykk.
 
 **Skallet følger den synlige flaten.** `.skall` er like stort som det skjermtastaturet lar stå igjen, og bare `.skrivebord` ruller. Arket skaleres med `transform`, så dokumentets egne mål er de samme ved alle zoomnivåer. `--visningszoom` brukes av det som skal være like stort på skjermen uansett.
 

@@ -1,4 +1,5 @@
 import { closeHistory } from 'prosemirror-history';
+import type { Node } from 'prosemirror-model';
 import {
   type EditorState,
   NodeSelection,
@@ -39,6 +40,16 @@ export function finnIllustrasjon(
   });
   return funnet;
 }
+
+const bilderekke = (doc: Node) =>
+  doc.children
+    .filter(erIllustrasjon)
+    .map((node) => illustrasjonI(node).id)
+    .join();
+
+/** Om bilder er satt inn, flyttet eller fjernet. Endringer i et bilde teller ikke. */
+export const endrerBilderekken = (tr: Transaction): boolean =>
+  tr.docChanged && bilderekke(tr.before) !== bilderekke(tr.doc);
 
 /**
  * Bytter ut verdien til en illustrasjon. Hele noden erstattes, fordi angrehistorikken da kjenner

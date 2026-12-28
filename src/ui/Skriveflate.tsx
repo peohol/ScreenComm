@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal, type Ombryting } from '../gjengivelse/ombryting';
-import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Illustrasjon } from '../illustrasjon/Illustrasjon';
 import type { Festelager } from '../illustrasjon/visning';
 import { type Modus, type Visningsvalg, visning } from '../kommandoer/visning';
@@ -48,12 +47,10 @@ function oppsett(bredde: number, valg: Visningsvalg, { ark }: Ombryting) {
 export function Skriveflate({
   redaktor,
   fester,
-  maaler,
   bildeadresse,
 }: {
   redaktor: Redaktor;
   fester: Festelager;
-  maaler: Tekstmaaler;
   bildeadresse: (id: string) => string;
 }) {
   const bord = useRef<HTMLElement>(null);
@@ -153,14 +150,14 @@ export function Skriveflate({
           </div>
         </div>
       </div>
-      {festet.map(({ id, sted, valgt }) => {
+      {festet.map(({ id, sted }) => {
         const blokk = innhold.blokker.findIndex((b) => b.type === 'illustrasjon' && b.id === id);
         const data = innhold.blokker[blokk];
         if (data?.type !== 'illustrasjon') return null;
         return createPortal(
           <>
             <Drahandtak id={id} redaktor={redaktor} />
-            <Illustrasjon {...{ data, blokk, valgt, redaktor, maaler, bildeadresse }} />
+            <Illustrasjon {...{ data, blokk, redaktor, bildeadresse }} />
           </>,
           sted,
           id,
