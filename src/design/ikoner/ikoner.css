@@ -1,0 +1,23 @@
+/* Felles for alle ikoner i svg/. SVG-en settes inn direkte i siden, inne i .ikon. */
+
+.ikon {
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--ikon);
+  block-size: var(--ikon);
+}
+
+.ikon-liten {
+  inline-size: var(--ikon-liten);
+  block-size: var(--ikon-liten);
+}
+
+.ikon > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Valgt tegnefarge er gul eller hvit: tynt omriss, så sporet synes på lys flate. */
+.ikon-lys-farge > svg {
+  filter: drop-shadow(0.5px 0.5px 0 var(--blekk-dempet)) drop-shadow(-0.5px -0.5px 0 var(--blekk-dempet));
+}
