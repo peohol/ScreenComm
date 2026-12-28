@@ -1,0 +1,31 @@
+.stoppet {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--luft-6);
+  max-inline-size: 32rem;
+  margin: 15dvh auto 0;
+  padding: var(--luft-8) var(--luft-6);
+  font: var(--vekt-vanlig) var(--tekst-m) / var(--linje-ui) var(--skrift-ui);
+
+  & :is(h1, p) {
+    margin: 0;
+  }
+
+  & h1 {
+    font-size: var(--tekst-xl);
+    font-weight: var(--vekt-fet);
+    line-height: var(--linje-tett);
+    outline: 0;
+  }
+
+  & small {
+    color: var(--blekk-dempet);
+    font-size: var(--tekst-s);
+  }
+}
+
+.stoppetvalg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--luft-4);
+}

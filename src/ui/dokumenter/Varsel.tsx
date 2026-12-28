@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Okt } from '../../lagring/okt';
 import { Ikon } from '../Ikon';
-import { type Handlinger, useOkt } from './bruk';
+import { type Handlinger, OM_ARBEIDSFILEN, useOkt } from './bruk';
 
 /**
  * Det brukeren må vite for ikke å miste arbeid. Ligger i flyten under verktøylinjen, så det aldri
@@ -9,8 +9,6 @@ import { type Handlinger, useOkt } from './bruk';
  */
 export function Varsel({ okt, handlinger }: { okt: Okt; handlinger: Handlinger }) {
   const { id, status, manglendeBilder, iPapirkurv, oppstartsfeil } = useOkt(okt);
-  /** Må stå der arbeidsfilen kan lastes ned, før brukeren gjør det. */
-  const omFilen = 'Filen inneholder originalbildene, også det som er sladdet eller skåret bort.';
   const lastNed = (
     <button type="button" onClick={() => void handlinger.lastNedArbeidsfil()}>
       Last ned arbeidsfil
@@ -24,7 +22,7 @@ export function Varsel({ okt, handlinger }: { okt: Okt; handlinger: Handlinger }
 
   if (handlinger.forkast) {
     return (
-      <Rad tekst={`${handlinger.melding} ${omFilen}`}>
+      <Rad tekst={`${handlinger.melding} ${OM_ARBEIDSFILEN}`}>
         {lastNed}
         <button type="button" onClick={handlinger.forkast}>
           Forkast og gå videre
@@ -50,7 +48,7 @@ export function Varsel({ okt, handlinger }: { okt: Okt; handlinger: Handlinger }
     }
     const kanLastesNed = arsak !== 'ugyldig';
     return (
-      <Rad tekst={kanLastesNed ? `${message} ${omFilen}` : message}>
+      <Rad tekst={kanLastesNed ? `${message} ${OM_ARBEIDSFILEN}` : message}>
         {kanLastesNed && lastNed}
         <button type="button" onClick={() => void okt.provIgjen()}>
           {arsak === 'slettet' ? 'Lagre på nytt' : 'Prøv igjen'}

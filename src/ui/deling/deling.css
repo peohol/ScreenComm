@@ -281,48 +281,6 @@
   }
 }
 
-:is(.hovedknapp, .sideknapp) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--luft-3);
-  min-block-size: 2.5rem;
-  padding-inline: var(--luft-6);
-  border: 0;
-  border-radius: var(--hjorne-m);
-  font: var(--vekt-middels) var(--tekst-m) / 1 var(--skrift-ui);
-  transition: background-color var(--tid-rask);
-
-  &:focus-visible {
-    outline: 2px solid var(--fokus);
-    outline-offset: 2px;
-  }
-
-  &[aria-disabled="true"] {
-    opacity: 0.7;
-  }
-}
-
-.hovedknapp {
-  --ikon-pek: var(--pek-lys);
-  background: var(--blekk);
-  color: var(--ark);
-
-  &:hover {
-    background: color-mix(in srgb, var(--blekk) 88%, var(--ark));
-  }
-}
-
-.sideknapp {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--ramme);
-  color: var(--blekk);
-
-  &:hover {
-    background: var(--peker-over);
-  }
-}
-
 @media (max-width: 48rem) {
   .eksport {
     inline-size: 100vw;
