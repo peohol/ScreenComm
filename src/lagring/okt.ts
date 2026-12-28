@@ -463,6 +463,9 @@ export class Okt {
     // Brukeren har bekreftet at nettopp dette dokumentet skal bort.
     if (id === this.dokument.id) await this.nytt({ forkast: true });
     await this.lager.slettForGodt(id);
+    // En lagring som begynte før plassen ble ledig, kan ha feilet av den grunn.
+    await this.pagaende;
+    this.feilPaRad = 0;
     if (!this.altErLagret) await this.lagreNa();
   }
 

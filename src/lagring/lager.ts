@@ -4,6 +4,7 @@ import type { Dokument } from '../dokument/skjema';
 import { visningstittel } from '../dokument/tittel';
 import type { Bildekilde } from './bildekilde';
 import { Lagringsfeil, somLagringsfeil } from './feil';
+import { tellPlassPaNytt } from './nettleser';
 
 /** Det dokumentlisten trenger, slik at den kan vises uten å lese dokumentene. */
 export interface Dokumentinfo {
@@ -156,8 +157,8 @@ export class Lager {
    * Bilder tas bare vekk når ingen gjenværende dokumenter viser til dem. En fane som har bildet i
    * angrehistorikken, har det i minnet, og `lagre` legger det tilbake.
    */
-  private fjern(skalBort: (info: Dokumentinfo) => boolean): Promise<void> {
-    return this.transaksjon(ALLE, 'readwrite', async (hent) => {
+  private async fjern(skalBort: (info: Dokumentinfo) => boolean): Promise<void> {
+    await this.transaksjon(ALLE, 'readwrite', async (hent) => {
       const iBruk = new Set<string>();
       for (const info of await svar<Dokumentinfo[]>(hent('oversikt').getAll())) {
         if (skalBort(info)) {
@@ -171,6 +172,7 @@ export class Lager {
         if (!iBruk.has(bilde as string)) hent('bilder').delete(bilde);
       }
     });
+    await tellPlassPaNytt();
   }
 
   private async settSlettet(id: string, slettet: string | null): Promise<void> {

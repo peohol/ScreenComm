@@ -352,3 +352,27 @@ it('en ugyldig endring lagres ikke, og angring løser det', async () => {
   await vi.waitFor(() => expect(f.status()).toBe('lagret'));
   expect((await f.lager.hent(f.okt.tilstand().id))?.dokument.tittel).toBe('kort');
 });
+
+it('sletting for godt lagrer på nytt når lagringen som var i gang, feilet', async () => {
+  const f = fane();
+  f.skriv(avsnitt('gammelt'));
+  await f.okt.lagreNa();
+  const { id } = f.okt.tilstand();
+  await f.okt.nytt();
+  f.skriv(avsnitt('nytt'));
+  // Lagringen begynte mens lageret var fullt, og svaret kommer først etter slettingen.
+  let full = () => {};
+  vi.spyOn(f.lager, 'lagre').mockImplementationOnce(
+    () =>
+      new Promise((_, nei) => {
+        full = () => nei(new Lagringsfeil('full'));
+      }),
+  );
+  const forste = f.okt.lagreNa();
+  const sletting = f.okt.slettForGodt(id);
+  await vi.waitFor(async () => expect(await f.lager.info(id)).toBeUndefined());
+  full();
+  expect(await forste).toBe(false);
+  await sletting;
+  expect(f.status()).toBe('lagret');
+});
