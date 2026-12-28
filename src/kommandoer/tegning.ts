@@ -135,9 +135,10 @@ export const tegnekommandoer: Record<string, Kommando> = Object.fromEntries(
 const { redigerTekst: rediger, leggTilPeker: nyPeker, fjernPeker: utenPeker } = objektkommandoer;
 const { dupliser: kopi, flyttForover: frem, flyttBakover: bak, slettObjekt } = objektkommandoer;
 
-/** Tegneflaten velger markeringen under pekeren før denne spørres. */
+/** Tegneflaten velger markeringen under pekeren før denne spørres. Menytasten gir hele figuren. */
 export const markeringskilde: Kontekstkilde = (mal, redaktor) => {
-  const valgt = mal.closest('.tegneflate') && valgtObjekt(redaktor.tilstand);
+  const iBildet = mal.matches('figure') || mal.closest('.tegneflate');
+  const valgt = iBildet && valgtObjekt(redaktor.tilstand);
   if (!valgt || valgt.tegning.skriver) return null;
   return [
     ...(valgt.objekt.type === 'tekstboks' ? [[rediger, nyPeker, utenPeker]] : []),

@@ -64,7 +64,9 @@ test('markeringer og valgene for verktøyene finnes igjen etter at siden er last
   await page.locator('.tegning').click({ position: { x: 5, y: 5 } });
   await expect(page.locator('.objekt')).toHaveCount(1);
   await expect(
-    page.locator('.verktoy').getByRole('button', { name: 'Rektangel', exact: true }),
+    page
+      .getByRole('toolbar', { name: 'Markeringer' })
+      .getByRole('button', { name: 'Rektangel', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
 

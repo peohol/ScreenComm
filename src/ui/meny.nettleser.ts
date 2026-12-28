@@ -1,6 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const vis = async (page: Page) => {
+  // Bare prøvebenken, så den virkelige appen ikke lever videre i bakgrunnen.
+  await page.route('**/src/main.tsx', (r) =>
+    r.fulfill({ contentType: 'text/javascript', body: '' }),
+  );
   await page.goto('/');
   await page.evaluate(async (benk) => {
     const { visMeny } = await import(/* @vite-ignore */ benk);

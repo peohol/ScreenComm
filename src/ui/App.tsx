@@ -4,21 +4,24 @@ import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
-import { bildekommandoer } from '../kommandoer/bilde';
-import { historikkommandoer } from '../kommandoer/historikk';
-import { snarveier } from '../kommandoer/register';
-import { tekstkommandoer } from '../kommandoer/tekst';
+import { kommandoer, snarveier } from '../kommandoer/register';
+import { markeringskilde } from '../kommandoer/tegning';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
+import { Beskjed } from './Beskjed';
 import { Eksportknapp } from './deling/Eksportknapp';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
 import { Dokumentlinje } from './dokumenter/Dokumentlinje';
 import { Varsel } from './dokumenter/Varsel';
 import { Kommandoknapp } from './Knapp';
+import { Kontekstmeny } from './Kontekstmeny';
 import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
+import { useSmalSkjerm, useSynligFlate } from './skall';
+import { Tekstverktoy } from './Tekstverktoy';
 import { Tegnelinje } from './tegning/Tegnelinje';
 import { Verktoytips } from './Verktoytips';
+import { Visningsvalg } from './Visningsvalg';
 
 async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['visFeil']) {
   // Vent på dokumentet, så brukeren aldri begynner på et ark som blir byttet ut.
@@ -40,6 +43,9 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
   );
   return { maaler, fester, redaktor };
 }
+
+/** Det mest bestemte først. */
+const KILDER = [markeringskilde];
 
 type Arbeidsflate = Awaited<ReturnType<typeof start>>;
 
@@ -68,36 +74,36 @@ function Arbeid({
   useSyncExternalStore(redaktor.lytt, () => redaktor.tilstand);
   useEffect(() => kobleOkt(okt, redaktor), [okt, redaktor]);
 
+  const smal = useSmalSkjerm();
+  useSynligFlate(redaktor);
+
   return (
-    <>
-      <header className="topp">
-        <div className="verktoylinje">
-          <Dokumentlinje okt={okt} handlinger={handlinger} />
-          <div className="verktoy" role="toolbar" aria-label="Verktøy">
-            {Object.values(historikkommandoer).map((k) => (
-              <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
-            ))}
-            {aktivIllustrasjon(redaktor.tilstand) ? (
-              <Tegnelinje redaktor={redaktor} />
-            ) : (
-              Object.values(tekstkommandoer).map((k) => (
-                <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
-              ))
-            )}
-            <Kommandoknapp kommando={bildekommandoer.settInnBilde} redaktor={redaktor} />
-            <Eksportknapp
-              dokument={() => okt.aktivt()}
-              hentOriginal={(id) => okt.hentOriginal(id)}
-              maaler={maaler}
-            />
-          </div>
-        </div>
-        <Varsel okt={okt} handlinger={handlinger} />
+    <div className="skall">
+      <header className="dokumentdel">
+        <Dokumentlinje okt={okt} handlinger={handlinger} />
       </header>
-      <main className="skrivebord">
-        <Skriveflate {...{ redaktor, fester }} bildeadresse={(id) => okt.bildeadresse(id)} />
-      </main>
+      <div className="historikkdel">
+        <Kommandoknapp kommando={kommandoer.angre} redaktor={redaktor} />
+        <Kommandoknapp kommando={kommandoer.gjorOm} redaktor={redaktor} />
+      </div>
+      {aktivIllustrasjon(redaktor.tilstand) ? (
+        <Tegnelinje redaktor={redaktor} />
+      ) : (
+        <Tekstverktoy redaktor={redaktor} smal={smal} />
+      )}
+      <div className="sluttdel">
+        <Visningsvalg redaktor={redaktor} />
+        <Eksportknapp
+          dokument={() => okt.aktivt()}
+          hentOriginal={(id) => okt.hentOriginal(id)}
+          maaler={maaler}
+        />
+      </div>
+      <Varsel okt={okt} handlinger={handlinger} />
+      <Skriveflate {...{ redaktor, fester }} bildeadresse={(id) => okt.bildeadresse(id)} />
+      <Beskjed />
+      <Kontekstmeny redaktor={redaktor} kilder={KILDER} />
       <Verktoytips />
-    </>
+    </div>
   );
 }
