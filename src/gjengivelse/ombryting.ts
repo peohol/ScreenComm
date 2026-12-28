@@ -58,6 +58,8 @@ export function arkmaal(retning: Sideretning) {
 
 /** Minste antall linjer av et avsnitt som får stå alene nederst eller øverst på et ark. */
 const LINJER_SAMMEN = 2;
+/** De første linjene som må få plass for at et avsnitt kan begynne på et ark. */
+const forsteLinjer = (antall: number) => (antall < 2 * LINJER_SAMMEN ? antall : LINJER_SAMMEN);
 /**
  * Et bilde kan krympes litt for å stå sammen med overskriften over eller kommentarene under, men
  * aldri til under denne andelen av størrelsen det ellers ville hatt.
@@ -404,7 +406,16 @@ class Ombryter {
     this.#side.brukt = topp + plass.hoyde;
     this.#luft = 0;
 
-    if (kommentarer.length > 0) this.#bildetekst(ill, '').tegn();
+    const [forste] = kommentarer;
+    if (forste) {
+      const bildetekst = this.#bildetekst(ill, '');
+      const minst = bildetekst.hoyde + forsteLinjer(forste.linjer.length) * linjehoyde;
+      // Bildeteksten hører til listen og skal aldri stå alene nederst på arket.
+      if (this.#side.brukt + minst > this.#flate.hoyde + 0.01) {
+        this.#nyttArk({ blokk: i, kommentarId: forste.kommentar.id, tegn: 0 });
+      }
+      bildetekst.tegn();
+    }
     for (const { kommentar, linjer } of kommentarer) {
       this.#linjer(linjer, {
         stil: tekststiler.kommentar,

@@ -3,7 +3,8 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { listenumre, type Nummerering, nummerer } from '../dokument/nummerering';
 import type { Sideretning } from '../dokument/skjema';
-import { synligInnhold } from '../geometri/innhold';
+import { synligeIllustrasjoner, synligInnhold } from '../geometri/innhold';
+import type { Synlighet } from '../geometri/synlighet';
 import { type Ark, arkmaal, type Ombryting, ombryt } from '../gjengivelse/ombryting';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { type Innhold, tilInnhold } from './omforming';
@@ -12,6 +13,8 @@ import { skjema } from './skjema';
 /** Alt som regnes ut fra dokumentet og vises sammen med det. */
 export interface Avledet {
   innhold: Innhold;
+  /** Det som er igjen av hver illustrasjon etter beskjæring og sladding, etter id. */
+  synlighet: ReadonlyMap<string, Synlighet>;
   ombryting: Ombryting;
   /** Samme numre som i alt som deles. Kommentarer som er skåret bort, har ikke noe nummer. */
   nummerering: Nummerering;
@@ -46,6 +49,7 @@ function regnUt(doc: Node, maaler: Tekstmaaler): Avledet {
   const ombryting = ombryt(synlig, maaler);
   return {
     innhold,
+    synlighet: synligeIllustrasjoner(innhold.blokker),
     ombryting,
     nummerering: nummerer(synlig.blokker),
     dekorasjoner: DecorationSet.create(doc, [

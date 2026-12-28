@@ -5,6 +5,7 @@
 import { bunn, hoyre, snitt } from '../dokument/rekt';
 import type { Dokument, Rekt } from '../dokument/skjema';
 import { synligInnhold } from '../geometri/innhold';
+import { type Sladd, sladderPerBilde } from '../geometri/synlighet';
 import { type Ombryting, ombryt } from '../gjengivelse/ombryting';
 import type { Bildeelement, Tegneelement } from '../gjengivelse/tegneelement';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
@@ -28,7 +29,7 @@ export async function klargjorForDeling(
 ): Promise<Delingsgrunnlag> {
   const dokument = synligInnhold(arbeidsdokument);
   const ombryting = ombryt(dokument, maaler);
-  const sladder = sladderPerBilde(arbeidsdokument);
+  const sladder = sladderPerBilde(arbeidsdokument.blokker);
   const bilder = new Map<Bildeelement, Delingsbilde | null>();
 
   const elementer = ombryting.ark.flatMap((ark) => bildeelementer(ark.elementer));
@@ -45,17 +46,6 @@ export async function klargjorForDeling(
   return { dokument, ombryting, bilde: (element) => bilder.get(element) ?? null };
 }
 
-/** En sladd gjelder alle visninger av samme bildekilde, også i andre illustrasjoner. */
-function sladderPerBilde(dokument: Dokument): Map<string, Rekt[]> {
-  const sladder = new Map<string, Rekt[]>();
-  for (const blokk of dokument.blokker) {
-    if (blokk.type !== 'illustrasjon') continue;
-    const rekter = blokk.objekter.filter((o) => o.type === 'sladd').map((o) => o.rekt);
-    sladder.set(blokk.bildeId, [...(sladder.get(blokk.bildeId) ?? []), ...rekter]);
-  }
-  return sladder;
-}
-
 const bildeelementer = (elementer: readonly Tegneelement[]): Bildeelement[] =>
   elementer.flatMap((e) =>
     e.type === 'bilde' ? [e] : e.type === 'gruppe' ? bildeelementer(e.elementer) : [],
@@ -64,7 +54,7 @@ const bildeelementer = (elementer: readonly Tegneelement[]): Bildeelement[] =>
 function tillatteBiter(
   original: ImageBitmap,
   { kilde, maal }: Bildeelement,
-  sladder: readonly Rekt[],
+  sladder: readonly Sladd[],
 ): Delingsbilde | null {
   // Bare hele piksler innenfor utsnittet, så ingen del av en bortskåret piksel følger med.
   const x = Math.ceil(kilde.x);
@@ -80,7 +70,7 @@ function tillatteBiter(
   ctx.fillRect(0, 0, bredde, hoyde);
   ctx.drawImage(original, -x, -y);
   ctx.fillStyle = '#000000';
-  for (const sladd of sladder) {
+  for (const { rekt: sladd } of sladder) {
     // Hver piksel sladden berører, dekkes helt.
     const [x0, y0] = [Math.floor(sladd.x) - x, Math.floor(sladd.y) - y];
     const [x1, y1] = [Math.ceil(hoyre(sladd)) - x, Math.ceil(bunn(sladd)) - y];

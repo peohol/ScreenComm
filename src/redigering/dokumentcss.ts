@@ -77,10 +77,14 @@ export const dokumentcss = [
     position: 'relative',
     padding: `0 0 ${tekststiler.kommentar.luftEtter}pt ${liste.innrykk}pt`,
   }),
-  regel('.dokument .kommentarer li:last-child', { 'padding-bottom': 0 }),
+  // Luften etter den siste kommentaren på et ark regnes ikke med i høyden.
+  regel('.dokument .kommentarer li:is(:last-child, :has(+ li > .arkskille))', {
+    'padding-bottom': 0,
+  }),
   regel('.dokument .kommentarer .arkskille, .dokument .kommentarer figcaption', {
     'margin-left': `-${liste.innrykk}pt`,
   }),
+  regel('.dokument .arkskille + figcaption', { 'padding-top': 0 }),
   regel('.dokument .nummer', {
     position: 'absolute',
     left: 0,

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { nyIllustrasjon } from '../dokument/lag';
 import type { Blokk, Dokument } from '../dokument/skjema';
 import { visTestdokument } from '../test/nettleser';
 import { testdokument } from '../test/testdokument';
@@ -40,9 +41,27 @@ const langt: Dokument = {
   ]),
 };
 
+/** Et mobilbilde som fyller arket, så hele kommentarlisten må begynne på det neste. */
+const mobilbilde: Dokument = {
+  ...testdokument,
+  retning: 'staende',
+  blokker: [
+    {
+      ...nyIllustrasjon('b', { bredde: 1170, hoyde: 2532 }),
+      kommentarer: Array.from({ length: 60 }, (_, i) => ({
+        id: `m${i}`,
+        punkt: { x: 100, y: 40 * i + 20 },
+        tekst: SETNINGER[i % 4] as string,
+        farge: '#a3195b',
+      })),
+    },
+  ],
+};
+
 for (const [navn, dokument] of [
   ['testdokumentet', testdokument],
   ['et langt dokument', langt],
+  ['et mobilbilde med mange kommentarer', mobilbilde],
 ] as const) {
   test(`sideskiftene i ${navn} faller likt på skjermen og i ombrytingen`, async ({ page }) => {
     await visTestdokument(page, dokument);

@@ -67,7 +67,8 @@ export const tekststiler = {
     familie: 'Literata',
     vekt: 400,
     storrelse: 10,
-    linjehoyde: 1.45,
+    // Hele skjermpiksler (20), som i brødtekst og kode. Ellers forskyves lange lister på skjermen.
+    linjehoyde: 1.5,
     sperring: 0,
     luftFor: 0,
     luftEtter: 4,

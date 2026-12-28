@@ -8,7 +8,14 @@ import type { Illustrasjon, Storrelse } from '../dokument/skjema';
 import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { type Avledet, avledet, avledetAv } from './avledet';
 import { type Angretrinn, angretrinn, illustrasjonsendring } from './historikk';
-import { fortsettUnder, fyllPlass, holdPlass, plassholdere, slippPlass } from './innsetting';
+import {
+  fortsettUnder,
+  fyllPlass,
+  holdPlass,
+  plassholdere,
+  skrivUnder,
+  slippPlass,
+} from './innsetting';
 import { type Innhold, tilNode } from './omforming';
 import { skjema } from './skjema';
 
@@ -51,7 +58,7 @@ export class Redaktor {
       keymap({ Enter: fortsettUnder }),
       keymap({
         ...baseKeymap,
-        'Shift-Enter': chainCommands((state, dispatch) => {
+        'Shift-Enter': chainCommands(fortsettUnder, (state, dispatch) => {
           dispatch?.(state.tr.replaceSelectionWith(skjema.node('linjeskift')).scrollIntoView());
           return true;
         }),
@@ -59,6 +66,7 @@ export class Redaktor {
       history(),
       angretrinn,
       plassholdere,
+      skrivUnder,
       avledet(valg.maaler),
     ];
     this.#tilstand = this.#nyTilstand(innhold);
@@ -160,9 +168,7 @@ export class Redaktor {
         const { id, storrelse } = await this.valg.leggTilBilde(fil);
         if (this.#dokumentnummer !== dokumentnummer) return;
         const node = skjema.node('illustrasjon', { data: nyIllustrasjon(id, storrelse) });
-        const tr = fyllPlass(this.#tilstand, plass, node);
-        if (!tr) return;
-        this.#sett(this.#tilstand.apply(tr));
+        this.#sett(this.#tilstand.apply(fyllPlass(this.#tilstand, plass, node)));
         this.avsluttTrinn();
       } catch (feil) {
         this.valg.vedBildefeil?.(feil, fil);

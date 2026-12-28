@@ -56,3 +56,39 @@ test('fra blankt ark til gjenåpnet PDF, uten mus og uten oppsett', async ({ pag
     [390, 844],
   ]);
 });
+
+test('det som skrives eller limes inn rett etter bildet, havner under det', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.dokument')).toBeFocused();
+  await page.keyboard.type('Se her');
+
+  await limInnBilde(page, 400, 300);
+  await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+  await page.keyboard.type('Flytt knappen');
+
+  await limInnBilde(page, 400, 300);
+  await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Større skrift');
+
+  await limInnBilde(page, 400, 300);
+  await expect(page.locator('.tegning[data-valgt]')).toHaveCount(1);
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Fra utklippstavlen');
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+
+  await expect(page.locator('.tegning')).toHaveCount(3);
+  await expect(page.locator('.dokument > :is(p, figure)')).toHaveText([
+    'Se her',
+    '',
+    'Flytt knappen',
+    '',
+    'Større skrift',
+    '',
+    'Fra utklippstavlen',
+  ]);
+});

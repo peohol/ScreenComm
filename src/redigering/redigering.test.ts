@@ -106,6 +106,32 @@ describe('innsetting av bilder', () => {
     expect(feil).toHaveLength(1);
   });
 
+  it('setter inn bildet selv om brukeren sletter innholdet rundt plassen', async () => {
+    const { redaktor, oversikt, vent } = lag({ ...tomt, blokker: [tekst('Se her')] });
+    const ferdig = redaktor.settInnBilder([blob]);
+    redaktor.utfor((s, d) => {
+      d?.(s.tr.delete(4, 7));
+      return true;
+    });
+    await vent(0);
+    await ferdig;
+    expect(oversikt()).toEqual(['Se ', 'illustrasjon', '']);
+  });
+
+  it('setter inn alle bildene selv om det første endres imens', async () => {
+    const { redaktor, oversikt, vent } = lag(tomt);
+    const ferdig = redaktor.settInnBilder([blob, blob, blob]);
+    await vent(0);
+    const forste = redaktor.avledet.innhold.blokker[0];
+    if (forste?.type !== 'illustrasjon') throw new Error('Mangler bildet');
+    redaktor.endreIllustrasjon(forste.id, (ill) => ({ ...ill, objekter: [] }));
+    await vent(1);
+    await vent(2);
+    await ferdig;
+    expect(oversikt()).toEqual(['illustrasjon', 'illustrasjon', 'illustrasjon', '']);
+    expect(redaktor.avledet.innhold.blokker[0]).toMatchObject({ id: forste.id });
+  });
+
   it('setter ikke bildet i et annet dokument', async () => {
     const { redaktor, oversikt, vent } = lag(tomt);
     const ferdig = redaktor.settInnBilder([blob]);

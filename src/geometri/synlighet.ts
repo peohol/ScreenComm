@@ -4,6 +4,7 @@
  */
 import { beroerer, bunn, harPunkt, harRekt, hoyre, snitt, utvid } from '../dokument/rekt';
 import {
+  type Blokk,
   GRENSER,
   type Illustrasjon,
   type Objekt,
@@ -15,28 +16,53 @@ import { omfang } from './former';
 
 export type Skjultarsak = 'beskaaret' | 'sladdet';
 
+export type Sladd = ObjektAv<'sladd'>;
+
 export interface Synlighet {
-  /** Bare det som kan vises. Arbeidsdokumentet endres ikke. */
+  /** Bare det som kan vises, med alle sladdene som gjelder bildet. Arbeidsdokumentet endres ikke. */
   synlig: Illustrasjon;
   /** Id til objekter, pekere og kommentarer som er utelatt helt eller delvis. */
   skjult: ReadonlyMap<string, Skjultarsak>;
 }
 
-const husket = new WeakMap<Illustrasjon, Synlighet>();
-
-/** Resultatet huskes så lenge illustrasjonen er uendret, også som samme objekt. */
-export function synlighet(illustrasjon: Illustrasjon): Synlighet {
-  let resultat = husket.get(illustrasjon);
-  if (!resultat) {
-    resultat = regnUt(illustrasjon);
-    husket.set(illustrasjon, resultat);
+/** En sladd gjelder alle visninger av samme bildekilde. Derfor samles de for hele dokumentet. */
+export function sladderPerBilde(blokker: readonly Blokk[]): ReadonlyMap<string, readonly Sladd[]> {
+  const samlet = new Map<string, Sladd[]>();
+  for (const blokk of blokker) {
+    if (blokk.type !== 'illustrasjon') continue;
+    const sladder = blokk.objekter.filter((o) => o.type === 'sladd');
+    samlet.set(blokk.bildeId, [...(samlet.get(blokk.bildeId) ?? []), ...sladder]);
   }
+  return samlet;
+}
+
+const husket = new WeakMap<Illustrasjon, { sladder: readonly Sladd[]; resultat: Synlighet }>();
+
+/**
+ * `sladder` er alle sladdene for bildekilden, fra `sladderPerBilde`. Bruk helst
+ * `synligeIllustrasjoner`, som henter dem selv. Resultatet huskes, også som samme objekt, så
+ * lenge illustrasjonen og sladdene er uendret.
+ */
+export function synlighet(illustrasjon: Illustrasjon, sladder: readonly Sladd[]): Synlighet {
+  const forrige = husket.get(illustrasjon);
+  if (
+    forrige?.sladder.length === sladder.length &&
+    forrige.sladder.every((s, i) => s === sladder[i])
+  ) {
+    return forrige.resultat;
+  }
+  const resultat = regnUt(illustrasjon, sladder);
+  husket.set(illustrasjon, { sladder, resultat });
   return resultat;
 }
 
-function regnUt(illustrasjon: Illustrasjon): Synlighet {
+function regnUt(illustrasjon: Illustrasjon, alleSladder: readonly Sladd[]): Synlighet {
   const { beskjaering } = illustrasjon;
-  const sladder = illustrasjon.objekter.filter((o) => o.type === 'sladd').map((o) => o.rekt);
+  const egne = new Set<Objekt>(illustrasjon.objekter);
+  const andres = alleSladder.filter((s) => !egne.has(s));
+  const sladder = [...illustrasjon.objekter.filter((o) => o.type === 'sladd'), ...andres].map(
+    (s) => s.rekt,
+  );
   const skjult = new Map<string, Skjultarsak>();
 
   const objekter = illustrasjon.objekter.flatMap((objekt): Objekt[] => {
@@ -48,7 +74,7 @@ function regnUt(illustrasjon: Illustrasjon): Synlighet {
     skjult.set(k.id, 'beskaaret');
     return false;
   });
-  return { synlig: { ...illustrasjon, objekter, kommentarer }, skjult };
+  return { synlig: { ...illustrasjon, objekter: [...objekter, ...andres], kommentarer }, skjult };
 }
 
 /** Om brukeren plasserte objektet helt utenfor det synlige bildet. */

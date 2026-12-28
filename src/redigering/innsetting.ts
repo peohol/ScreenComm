@@ -33,46 +33,76 @@ export function settInnBlokk(tr: Transaction, pos: number, node: Node): number {
   return sted;
 }
 
-/** Fra en valgt blokk til skriving rett under den. */
-export function fortsettUnder(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
-  const { selection } = state;
-  if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return false;
-  if (dispatch) {
-    const { tr } = state;
-    if (!tr.doc.resolve(selection.to).nodeAfter?.isTextblock) {
-      tr.insert(selection.to, skjema.node('avsnitt'));
-    }
-    dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView());
+/** Flytter markøren fra en valgt blokk til begynnelsen av teksten rett under. */
+function tilTekstUnder({ selection, tr }: EditorState): Transaction | null {
+  if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return null;
+  if (!tr.doc.resolve(selection.to).nodeAfter?.isTextblock) {
+    tr.insert(selection.to, skjema.node('avsnitt'));
   }
-  return true;
+  return tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView();
 }
 
-type Hendelse = { id: string; pos: number | null };
-const nokkel = new PluginKey<DecorationSet>('plassholdere');
+/** Fra en valgt blokk til skriving rett under den. */
+export function fortsettUnder(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const tr = tilTekstUnder(state);
+  if (tr) dispatch?.(tr);
+  return tr !== null;
+}
 
-const finn = (sett: DecorationSet | undefined, id: string) =>
-  sett?.find(undefined, undefined, (s) => s.id === id) ?? [];
+/**
+ * Et bilde er valgt når det nettopp er limt inn. Da skal tekst som skrives eller limes inn, havne
+ * under bildet, aldri erstatte det.
+ */
+export const skrivUnder = new Plugin({
+  props: {
+    handleTextInput: (view, _fra, _til, tekst) => {
+      const tr = tilTekstUnder(view.state);
+      if (tr) view.dispatch(tr.insertText(tekst));
+      return tr !== null;
+    },
+    handleKeyDown: (view, { key, keyCode }) => {
+      // Aksenttaster og skjermtastaturer skriver rett i siden, så markøren må flyttes på forhånd.
+      if (key === 'Dead' || keyCode === 229) fortsettUnder(view.state, view.dispatch);
+      return false;
+    },
+    handlePaste: (view) => {
+      fortsettUnder(view.state, view.dispatch);
+      return false;
+    },
+  },
+});
+
+type Plasser = ReadonlyMap<string, number>;
+type Hendelse = { id: string; pos: number | null };
+const nokkel = new PluginKey<Plasser>('plassholdere');
 
 /**
  * Holder av plassen til bilder som klargjøres. Plassen følger teksten når brukeren skriver videre
- * i mellomtiden, og forsvinner hvis dokumentet byttes ut.
+ * i mellomtiden. Slettes innholdet rundt, blir den stående der det var, så bildet aldri uteblir.
+ * Plassene forsvinner bare når dokumentet byttes ut.
  */
-export const plassholdere = new Plugin<DecorationSet>({
+export const plassholdere = new Plugin<Plasser>({
   key: nokkel,
   state: {
-    init: () => DecorationSet.empty,
-    apply: (tr, sett) => {
-      const flyttet = sett.map(tr.mapping, tr.doc);
+    init: () => new Map(),
+    apply: (tr, forrige) => {
       const hendelse: Hendelse | undefined = tr.getMeta(nokkel);
-      if (!hendelse) return flyttet;
-      const { id, pos } = hendelse;
-      const uten = flyttet.remove(finn(flyttet, id));
-      return pos === null
-        ? uten
-        : uten.add(tr.doc, [Decoration.widget(pos, lagMerke, { id, side: -1 })]);
+      if (!hendelse && (!tr.docChanged || forrige.size === 0)) return forrige;
+      const plasser = new Map([...forrige].map(([id, pos]) => [id, tr.mapping.map(pos, -1)]));
+      if (hendelse?.pos === null) plasser.delete(hendelse.id);
+      else if (hendelse) plasser.set(hendelse.id, hendelse.pos);
+      return plasser;
     },
   },
-  props: { decorations: (state) => nokkel.getState(state) },
+  props: {
+    decorations: (state) =>
+      DecorationSet.create(
+        state.doc,
+        [...(nokkel.getState(state) ?? [])].map(([id, pos]) =>
+          Decoration.widget(pos, lagMerke, { key: id, side: -1 }),
+        ),
+      ),
+  },
 });
 
 function lagMerke(): HTMLElement {
@@ -90,16 +120,14 @@ export const slippPlass = (state: EditorState, id: string): Transaction =>
 /**
  * Setter blokken inn på den avholdte plassen, i et eget angretrinn, og holder av plassen rett
  * etter til den neste. Blokken velges bare hvis brukeren ikke har gått videre i mellomtiden.
- * null når plassen er borte.
  */
-export function fyllPlass(state: EditorState, id: string, node: Node): Transaction | null {
-  const [plass] = finn(nokkel.getState(state), id);
-  if (!plass) return null;
+export function fyllPlass(state: EditorState, id: string, node: Node): Transaction {
+  const plass = nokkel.getState(state)?.get(id);
+  if (plass === undefined) throw new Error('Plassen til bildet er ikke holdt av');
   const { selection } = state;
-  const venter =
-    selection.to === plass.from && (selection.empty || selection instanceof NodeSelection);
+  const venter = selection.to === plass && (selection.empty || selection instanceof NodeSelection);
   const { tr } = state;
-  const sted = settInnBlokk(tr, plass.from, node);
+  const sted = settInnBlokk(tr, plass, node);
   if (venter) tr.setSelection(NodeSelection.create(tr.doc, sted)).scrollIntoView();
   return closeHistory(tr).setMeta(nokkel, { id, pos: sted + node.nodeSize } satisfies Hendelse);
 }

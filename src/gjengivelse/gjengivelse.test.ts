@@ -163,6 +163,24 @@ describe('ombryting', () => {
     expect(tekstPa(sider[1])).toMatch(new RegExp(`^Bilde 1, fortsetter${nr + 1}Punkt ${nr}`));
   });
 
+  it('flytter bildeteksten med kommentarene når bildet fyller arket', () => {
+    const kommentarer = Array.from({ length: 12 }, (_, i) => ({
+      id: `k${i}`,
+      punkt: { x: 1, y: 1 },
+      tekst: 'Denne kommentaren er lang nok til å gå over flere linjer på arket. '.repeat(4),
+      farge: '#000000',
+    }));
+    const sider = legg(bilde('i', 1170, 2532, kommentarer));
+    expect(tekstPa(sider[0])).not.toContain('Bilde 1');
+    expect(sider[1]?.start).toEqual({ blokk: 0, kommentarId: 'k0', tegn: 0 });
+    expect(tekstPa(sider[1])).toMatch(/^Bilde 1(?!, fortsetter)/);
+    // A4 er 297 mm høyt, med 18 mm marg oppe og 20 mm nede.
+    const flate = (259 * 72) / 25.4;
+    for (const side of sider) {
+      expect(side.brukt).toBeLessThanOrEqual(flate + 0.01);
+    }
+  });
+
   it('legger rutenettpunktet i sak #1 på riktig sted på arket', () => {
     const { ark: sider, plass } = ombryt(synligInnhold(testdokument), testmaaler);
     expect(sider).toHaveLength(2);
