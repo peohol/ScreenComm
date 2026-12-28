@@ -1,10 +1,12 @@
-import { type Command, NodeSelection } from 'prosemirror-state';
+import { type Command, type EditorState, NodeSelection } from 'prosemirror-state';
 import { medNyeIder, nyId } from '../dokument/lag';
-import type { Illustrasjon, Objekt } from '../dokument/skjema';
+import type { Illustrasjon } from '../dokument/skjema';
 import type { Angretrinn } from '../redigering/historikk';
 import { finnIllustrasjon } from '../redigering/historikk';
+import { leggTil, medObjekt, uten } from './markeringer';
+import { paaBildet } from './objekter/kommentar';
 import { finnVerktoy, reglerFor } from './objekter/register';
-import type { Utseende } from './objekter/regler';
+import type { Markering, Utseende } from './objekter/regler';
 import { medNyPeker, medTekst, NY_PEKER } from './objekter/tekstboks';
 import { utseendeFor } from './standardvalg';
 import {
@@ -22,14 +24,14 @@ import {
   valgtObjekt,
 } from './tilstand';
 
-export const medObjekt = (ill: Illustrasjon, objekt: Objekt): Illustrasjon => ({
-  ...ill,
-  objekter: ill.objekter.map((o) => (o.id === objekt.id ? objekt : o)),
-});
-
 /** Objektet er satt der det er nå, av brukeren, i bildet slik det er beskåret nå. */
-export const plassertHer = (objekt: Objekt, { beskjaering }: Illustrasjon): Objekt =>
-  objekt.type === 'sladd' ? objekt : { ...objekt, plassertI: beskjaering };
+export function plassertHer<M extends Markering>(objekt: M, { beskjaering }: Illustrasjon): M {
+  if (objekt.type === 'sladd') return objekt;
+  if (objekt.type === 'kommentar') {
+    return { ...objekt, punkt: paaBildet(objekt.punkt, beskjaering) };
+  }
+  return { ...objekt, plassertI: beskjaering };
+}
 
 interface Resultat {
   ill?: Illustrasjon;
@@ -38,11 +40,11 @@ interface Resultat {
 }
 
 /** En handling på det valgte objektet. null betyr at den ikke er tilgjengelig. */
-const paaValgt =
-  (utfor: (valgt: Valgt) => Resultat | null): Command =>
+export const paaValgt =
+  (utfor: (valgt: Valgt, state: EditorState) => Resultat | null): Command =>
   (state, dispatch) => {
     const valgt = valgtObjekt(state);
-    const resultat = valgt && utfor(valgt);
+    const resultat = valgt && utfor(valgt, state);
     if (!resultat) return false;
     const { ill = valgt.illustrasjon, tegning, trinn } = resultat;
     dispatch?.(
@@ -62,10 +64,7 @@ export const slett = paaValgt(({ illustrasjon: ill, objekt, tegning }) => {
     const pekere = objekt.pekere.filter((p) => p.id !== tegning.haandtak);
     return { ill: medObjekt(ill, { ...objekt, pekere }), tegning: { haandtak: null } };
   }
-  return {
-    ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
-    tegning: INGEN_VALGT,
-  };
+  return { ill: uten(ill, objekt), tegning: INGEN_VALGT };
 });
 
 /** Fjerner den valgte pekeren, eller den eneste. */
@@ -88,7 +87,7 @@ export const leggTilPeker = paaValgt(({ illustrasjon: ill, objekt, omgivelser })
 const DUPLIKATAVSTAND = 12;
 
 export const dupliser = paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) => {
-  if (tegning.nytt) return null;
+  if (tegning.nytt || objekt.type === 'kommentar') return null;
   const avstand = DUPLIKATAVSTAND * omgivelser.punkt;
   const flyttet = reglerFor(objekt).flytt(objekt, avstand, avstand);
   const kopi = medNyeIder(plassertHer(flyttet, ill));
@@ -105,6 +104,7 @@ export const dupliser = paaValgt(({ illustrasjon: ill, objekt, tegning, omgivels
 /** Bytter plass med det nærmeste objektet over eller under. Sladder ligger alltid underst. */
 const flyttLag = (retning: 1 | -1) =>
   paaValgt(({ illustrasjon: ill, objekt }) => {
+    if (objekt.type === 'kommentar') return null;
     const objekter = [...ill.objekter];
     const fra = objekter.indexOf(objekt);
     let til = fra + retning;
@@ -179,9 +179,9 @@ export const velgVerktoy =
     return true;
   };
 
-/** Gir et objekt fokus, og gjør illustrasjonen aktiv om den ikke er det. */
-export const velgObjekt =
-  (illustrasjonId: string, objektId: string | null, haandtak: string | null = null): Command =>
+/** Gjør illustrasjonen aktiv om den ikke er det, og bytter hva som er valgt i den. */
+const velgI =
+  (illustrasjonId: string, valg: Tegneendring): Command =>
   (state, dispatch) => {
     const funnet = finnIllustrasjon(state, illustrasjonId);
     if (!funnet) return false;
@@ -189,9 +189,18 @@ export const velgObjekt =
     if (aktivIllustrasjon(state)?.id !== illustrasjonId) {
       tr.setSelection(NodeSelection.create(tr.doc, funnet.pos));
     }
-    dispatch?.(settTegning(tr, { ...INGEN_VALGT, valgt: objektId, haandtak }));
+    dispatch?.(settTegning(tr, { ...INGEN_VALGT, ...valg }));
     return true;
   };
+
+export const velgObjekt = (
+  illustrasjonId: string,
+  objektId: string | null,
+  haandtak: string | null = null,
+): Command => velgI(illustrasjonId, { valgt: objektId, haandtak });
+
+export const skrivIObjekt = (illustrasjonId: string, objektId: string): Command =>
+  velgI(illustrasjonId, { valgt: objektId, skriver: true });
 
 /** Åpner den aktive illustrasjonen i den store flaten. En ny boks uten tekst blir ikke med. */
 export const apneStor: Command = (state, dispatch) => {
@@ -218,28 +227,31 @@ export const avbryt: Command = (state, dispatch) => {
   return true;
 };
 
+/** Det som har tekst, er klart til å skrives i med en gang det er satt. */
+const harTekst = ({ type }: Markering) => type === 'tekstboks' || type === 'kommentar';
+
 export const redigerTekst = paaValgt(({ objekt }) =>
-  objekt.type === 'tekstboks' ? { tegning: { skriver: true, haandtak: null } } : null,
+  harTekst(objekt) ? { tegning: { skriver: true, haandtak: null } } : null,
 );
 
 export const skrivTekst = (tekst: string) =>
-  paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) =>
-    objekt.type === 'tekstboks'
-      ? {
-          ill: medObjekt(ill, medTekst(objekt, tekst, tegning.autobredde, omgivelser)),
-          trinn: { samle: `tekst:${objekt.id}` },
-        }
-      : null,
-  );
+  paaValgt(({ illustrasjon: ill, objekt, tegning, omgivelser }) => {
+    if (objekt.type !== 'tekstboks' && objekt.type !== 'kommentar') return null;
+    const ny =
+      objekt.type === 'kommentar'
+        ? { ...objekt, tekst }
+        : medTekst(objekt, tekst, tegning.autobredde, omgivelser);
+    return { ill: medObjekt(ill, ny), trinn: { samle: `tekst:${objekt.id}` } };
+  });
 
 /** En boks som blir stående uten tekst, fjernes. */
-const avslutt = (tegning: (boks: Objekt) => Tegneendring) =>
+const avslutt = (tegning: (boks: Markering) => Tegneendring) =>
   paaValgt(({ illustrasjon: ill, objekt, tegning: { skriver, nytt } }) => {
     if (!skriver) return null;
     return {
       ...(erTom(objekt) &&
         !nytt && {
-          ill: { ...ill, objekter: ill.objekter.filter((o) => o !== objekt) },
+          ill: uten(ill, objekt),
           trinn: { samle: `tekst:${objekt.id}` },
         }),
       tegning: tegning(objekt),
@@ -249,20 +261,17 @@ export const avsluttSkriving = avslutt(() => INGEN_VALGT);
 /** Boksen er fortsatt valgt, så Slett rett etterpå gjelder den og ikke hele bildet. */
 const velgFerdigBoks = avslutt(({ id }) => ({ ...INGEN_VALGT, valgt: id }));
 
-/** Setter et nytt objekt inn, øverst. En tekstboks er klar til å skrives i med en gang. */
-export const settInn = (illustrasjonId: string, objekt: Objekt, autobredde = false): Command => {
-  const skriver = objekt.type === 'tekstboks';
-  const tegning = { ...INGEN_VALGT, valgt: objekt.id, skriver };
+/**
+ * Setter et nytt objekt inn, øverst. En kommentar er i dokumentet med en gang, så flere markører
+ * kan settes etter hverandre og forklares etterpå.
+ */
+export const settInn = (illustrasjonId: string, objekt: Markering, autobredde = false): Command => {
+  const tegning = { ...INGEN_VALGT, valgt: objekt.id, skriver: harTekst(objekt) };
   return (state, dispatch) => {
     dispatch?.(
-      skriver
+      objekt.type === 'tekstboks'
         ? settTegning(state.tr, { ...tegning, nytt: objekt, autobredde })
-        : tegneendring(
-            state,
-            illustrasjonId,
-            (ill) => ({ ...ill, objekter: [...ill.objekter, objekt] }),
-            tegning,
-          ),
+        : tegneendring(state, illustrasjonId, (ill) => leggTil(ill, objekt), tegning),
     );
     return true;
   };

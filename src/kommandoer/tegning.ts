@@ -13,8 +13,10 @@ import {
   slett,
   vekslLaas,
   vekslLupe,
+  velgObjekt,
   velgVerktoy,
 } from '../illustrasjon/handlinger';
+import { flyttKommentar } from '../illustrasjon/kommentarer';
 import { VERKTOY } from '../illustrasjon/objekter/register';
 import { aktivIllustrasjon, tegningAv, VELG, valgtObjekt } from '../illustrasjon/tilstand';
 import type { Kommando } from './kommando';
@@ -77,6 +79,20 @@ export const objektkommandoer = {
     ikon: 'flytt-bakover',
     utfor: flyttBakover,
   },
+  kommentarOpp: {
+    id: 'kommentar-opp',
+    navn: 'Flytt opp i listen',
+    ikon: 'flytt-opp',
+    visSnarvei: 'Alt-ArrowUp',
+    utfor: flyttKommentar(-1),
+  },
+  kommentarNed: {
+    id: 'kommentar-ned',
+    navn: 'Flytt ned i listen',
+    ikon: 'flytt-ned',
+    visSnarvei: 'Alt-ArrowDown',
+    utfor: flyttKommentar(1),
+  },
   slettObjekt: {
     id: 'slett-objekt',
     navn: 'Slett',
@@ -128,9 +144,21 @@ const piler = [
   })),
 );
 
+const erKommentar = (state: EditorState) => valgtObjekt(state)?.objekt.type === 'kommentar';
+
+/** Tasten gjelder kommentaren også når den står ytterst, og flytter aldri hele bildet i stedet. */
+const bareKommentaren = ({ id, visSnarvei, utfor, ...k }: Kommando): Kommando => ({
+  ...k,
+  id: `${id}-tast`,
+  snarveier: visSnarvei ? [visSnarvei] : [],
+  utfor: (state, dispatch) => erKommentar(state) && (utfor(state, dispatch) || true),
+});
+
 /** Har bare virkning fra tastaturet, og vises ikke i linjer eller menyer. */
 const tastaturkommandoer: readonly Kommando[] = [
   ...piler,
+  bareKommentaren(objektkommandoer.kommentarOpp),
+  bareKommentaren(objektkommandoer.kommentarNed),
   { id: 'avbryt', navn: 'Avbryt', ikon: 'lukk', snarveier: ['Escape'], utfor: avbryt },
   {
     id: 'aktiver',
@@ -154,11 +182,22 @@ export const tegnekommandoer: Record<string, Kommando> = Object.fromEntries(
 
 const { redigerTekst: rediger, leggTilPeker: nyPeker, fjernPeker: utenPeker } = objektkommandoer;
 const { dupliser: kopi, flyttForover: frem, flyttBakover: bak, slettObjekt } = objektkommandoer;
+const { kommentarOpp: opp, kommentarNed: ned } = objektkommandoer;
+
+/** Det som kan gjøres med en kommentar, gruppert slik det vises i menyer. */
+export const kommentarhandlinger: readonly (readonly Kommando[])[] = [
+  [rediger, opp, ned],
+  [slettObjekt],
+];
 
 /** Tegneflaten velger markeringen under pekeren før denne spørres. Menytasten gir hele figuren. */
 export const markeringskilde: Kontekstkilde = (mal, redaktor) => {
+  const kommentar = mal.closest<HTMLElement>('[data-kommentar]')?.dataset.kommentar;
+  const ill = mal.closest<HTMLElement>('[data-kommentarer]')?.dataset.kommentarer;
+  if (kommentar && ill && redaktor.utfor(velgObjekt(ill, kommentar))) return kommentarhandlinger;
   const iBildet = mal.matches('figure') || mal.closest('.tegneflate');
   const valgt = iBildet && valgtObjekt(redaktor.tilstand);
+  if (valgt && valgt.objekt.type === 'kommentar') return kommentarhandlinger;
   if (!valgt || valgt.tegning.skriver) return null;
   return [
     ...(valgt.objekt.type === 'tekstboks' ? [[rediger, nyPeker, utenPeker]] : []),

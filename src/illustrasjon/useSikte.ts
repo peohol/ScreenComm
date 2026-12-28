@@ -91,6 +91,7 @@ const likt = (a: Sikte | null, b: Sikte | null) =>
     !!b &&
     a.finger === b.finger &&
     a.fra === b.fra &&
+    a.dekker?.id === b.dekker?.id &&
     a.punkt.x === b.punkt.x &&
     a.punkt.y === b.punkt.y &&
     a.ved.x === b.ved.x &&

@@ -46,7 +46,9 @@ export class Slippmerke {
     if (!this.#strek) {
       this.#strek = document.createElement('div');
       this.#strek.className = 'slippmerke';
+      this.#strek.popover = 'manual';
       document.body.append(this.#strek);
+      this.#strek.showPopover();
     }
     this.#strek.style.translate = `${grense.venstre}px ${grense.y}px`;
     this.#strek.style.width = `${grense.bredde}px`;

@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { snitt } from '../dokument/rekt';
 import type { Punkt, Rekt } from '../dokument/skjema';
 import { lupeplass } from '../geometri/lupeplass';
+import type { Markering } from './objekter/regler';
 import { visningsrute } from './Tegning';
 
 /** Forstørrelsen i forhold til det brukeren ser fra før. */
@@ -22,6 +23,8 @@ export interface Sikte {
   /** Der draget startet, på skjermen. */
   fra?: Punkt | undefined;
   finger: boolean;
+  /** Vises ikke i lupen, fordi den ligger over punktet. */
+  dekker?: Pick<Markering, 'id'> | undefined;
 }
 
 /** Viser det samme som tegningen, forstørret rundt punktet som registreres. */

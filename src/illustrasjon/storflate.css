@@ -12,13 +12,25 @@
   overflow: clip;
   border: 0;
   outline: none;
-  background: var(--underlag);
   color: var(--blekk);
+
+  --visningszoom: 1;
+
+  &:popover-open {
+    display: flex;
+  }
+}
+
+.utsyn {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: clip;
+  background: var(--underlag);
   cursor: grab;
   touch-action: none;
   user-select: none;
-
-  --visningszoom: 1;
 
   &[data-griper] {
     cursor: grabbing;
@@ -39,6 +51,40 @@
   }
 }
 
+/* Kommentarene ligger ved siden av bildet, så de aldri dekker det brukeren peker på. */
+.storflateliste {
+  box-sizing: border-box;
+  inline-size: clamp(16rem, 26%, 24rem);
+  padding: var(--luft-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--strek);
+  background: var(--ark);
+
+  &:empty {
+    display: none;
+  }
+
+  & [data-kommentarer] {
+    inline-size: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .storflate:popover-open {
+    flex-direction: column;
+  }
+
+  .storflateliste {
+    inline-size: auto;
+    max-block-size: 40%;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--strek);
+    /* Med mindre skrift enn 16 piksler zoomer iOS inn på siden når man skriver. */
+    zoom: calc(12 / 11);
+  }
+}
+
 .storflateknapper {
   position: absolute;
   inset: var(--luft-5) auto auto var(--luft-5);
@@ -53,6 +99,6 @@
 }
 
 /* Resten av dokumentet er dekket, og skal ikke kunne nås med Tab. */
-.dokument:has(.storflate) :is(.drahandtak, .kommentarer, figure:not(:has(.storflate))) {
+.dokument:has(.storflate) :is(.drahandtak, figure:not(:has(.storflate))) {
   visibility: hidden;
 }

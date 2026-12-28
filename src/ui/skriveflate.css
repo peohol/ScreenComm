@@ -78,6 +78,11 @@
   background: var(--utvalg);
 }
 
+/* Et valgt bilde har sin egen ramme. Ellers farges også kommentarene under det. */
+.dokument.ProseMirror-hideselection:focus ::selection {
+  background: none;
+}
+
 .dokument .tegning[data-valgt] {
   outline: 2px solid var(--bilde);
   outline-offset: 2px;

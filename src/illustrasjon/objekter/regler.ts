@@ -1,5 +1,10 @@
-import type { Illustrasjon, Objekt, ObjektAv, Punkt } from '../../dokument/skjema';
+import type { Illustrasjon, Kommentar, Objekt, ObjektAv, Punkt, Rekt } from '../../dokument/skjema';
 import type { Tekstmaaler } from '../../gjengivelse/tekstmaal';
+
+/** Nummermarkøren til en kommentar. I dokumentet er den en del av selve kommentaren. */
+export type Nummermarkor = Kommentar & { type: 'kommentar' };
+/** Alt som kan velges, flyttes og slettes på bildet. */
+export type Markering = Objekt | Nummermarkor;
 
 /** Det brukeren kan velge. Mål er i punkt på arket, slik at valget passer til alle bilder. */
 export interface Utseende {
@@ -33,11 +38,12 @@ export interface Haandtak {
 }
 
 /** Alt redigeringen må vite om en objekttype. Rene funksjoner, i kildepiksler. */
-export interface Objektregler<O extends Objekt = Objekt> {
+export interface Objektregler<O extends Markering = Markering> {
   navn: (objekt: O) => string;
   /** Verktøyet som lager slike objekter. Bestemmer hvor nye standardvalg huskes. */
   verktoy: (objekt: O) => string;
   flytt: (objekt: O, dx: number, dy: number) => O;
+  /** Markøren har fast størrelse på arket, så for den er `margin` regnet fra midten. */
   treffer: (objekt: O, punkt: Punkt, margin: number) => boolean;
   haandtak: (objekt: O, omgivelser: Omgivelser) => Haandtak[];
   /** Resultatet av å dra håndtaket fra slik objektet er, til punktet. */
@@ -79,12 +85,18 @@ export interface Verktoy {
    * Punktet et drag treffer, vist i lupen. Verktøy uten dette, som frihånd, peker ikke på ett
    * bestemt sted.
    */
-  sikt?: (fra: Punkt, til: Punkt, laast: boolean) => Punkt;
+  sikt?: (fra: Punkt, til: Punkt, laast: boolean, bilde: Rekt) => Punkt;
   /**
    * Objektet draget har laget så langt, eller null når det er for lite. Kalles ved hver
    * bevegelse med alle punktene, så et avbrutt drag ikke har noe å rydde opp.
    */
-  lag: (punkter: readonly [Punkt, ...Punkt[]], grunnlag: Tegnegrunnlag) => Objekt | null;
+  lag: (punkter: readonly [Punkt, ...Punkt[]], grunnlag: Tegnegrunnlag) => Markering | null;
+}
+
+/** Begynnelsen av teksten, til navn som leses opp. */
+export function iKorthet(tekst: string): string {
+  const [linje = ''] = tekst.trim().split('\n');
+  return `«${linje.length > 40 ? `${linje.slice(0, 40)}…` : linje}»`;
 }
 
 export const fellesfelt = ({ id, illustrasjon, utseende }: Tegnegrunnlag) => ({

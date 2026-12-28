@@ -45,10 +45,14 @@ class Utsyn {
     this.#ramme = ramme;
   }
 
-  /** @param iRo Bildet skal ikke hoppe, for eksempel når skjermtastaturet kommer opp. */
+  /**
+   * @param iRo Bildet skal ikke hoppe når skjermtastaturet kommer opp eller kommentarlisten vokser.
+   * Blir flaten smalere, er det fordi listen nettopp kom, og da skal hele bildet fortsatt synes.
+   */
   settFlate(flate: Storrelse, iRo: boolean) {
+    const smalere = flate.bredde !== this.#flate.bredde;
     this.#flate = flate;
-    if (this.#helt && !iRo) this.tilpass();
+    if (this.#helt && (!iRo || smalere)) this.tilpass();
   }
 
   tilpass() {

@@ -13,7 +13,7 @@ type Grupper = NonNullable<ReturnType<Kontekstkilde>>;
 /** Det som velges som en hel blokk. */
 const BLOKK = '.dokument :is(figure, hr)';
 /** Skrivefelt har nettleserens egen meny. */
-const FELT = 'input, textarea';
+const FELT = 'input, textarea, .kommentarfelt';
 
 /** Sideskift som er satt inn av brukeren. */
 const sideskift: Kontekstkilde = (mal, redaktor) => {

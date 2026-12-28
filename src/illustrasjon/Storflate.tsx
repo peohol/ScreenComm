@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { Punkt, Rekt, Storrelse } from '../dokument/skjema';
-import { omfang } from '../geometri/former';
 import type { Illustrasjonsplass } from '../geometri/plass';
 import { plassIUtsyn } from '../geometri/utsyn';
 import type { Redaktor } from '../redigering/redaktor';
@@ -18,6 +17,7 @@ import { lukkStor } from './handlinger';
 import { SYNSFELT } from './Lupe';
 import { reglerFor } from './objekter/register';
 import './storflate.css';
+import { flateTil } from './Tegneflate';
 import { erStor, PANORER, tegningAv, valgtObjekt } from './tilstand';
 import { utsyn } from './utsyn';
 
@@ -36,6 +36,7 @@ export function Storflate({
   plass,
   redaktor,
   knapper,
+  liste,
   children,
 }: {
   id: string;
@@ -44,8 +45,12 @@ export function Storflate({
   redaktor: Redaktor;
   /** Ligger oppå flaten. */
   knapper: ReactNode;
+  /** Ligger ved siden av utsynet, og tar ikke plass når den er tom. */
+  liste: ReactNode;
   children: (plass: Illustrasjonsplass) => ReactNode;
 }) {
+  const lag = useRef<HTMLDivElement>(null);
+  /** Der bildet vises. */
   const flate = useRef<HTMLDivElement>(null);
   const [storrelse, settStorrelse] = useState<Storrelse | null>(null);
   const [mellomrom, settMellomrom] = useState(false);
@@ -54,24 +59,24 @@ export function Storflate({
   const valgt = valgtObjekt(redaktor.tilstand);
 
   const maal = useEffectEvent((bord: Element) => {
-    const e = flate.current;
-    if (!e) return;
-    const { x, y, width: bredde, height: hoyde } = bord.getBoundingClientRect();
-    Object.assign(e.style, {
+    if (!lag.current || !flate.current) return;
+    const { x, y, width, height } = bord.getBoundingClientRect();
+    Object.assign(lag.current.style, {
       left: `${x}px`,
       top: `${y}px`,
-      width: `${bredde}px`,
-      height: `${hoyde}px`,
+      width: `${width}px`,
+      height: `${height}px`,
     });
+    const { width: bredde, height: hoyde } = flate.current.getBoundingClientRect();
     if (storrelse) utsyn.settFlate({ bredde, hoyde }, skriver);
     else utsyn.apne(plass.ramme, { bredde, hoyde });
     if (bredde !== storrelse?.bredde || hoyde !== storrelse.hoyde) settStorrelse({ bredde, hoyde });
   });
 
   useLayoutEffect(() => {
-    const e = flate.current;
+    const e = lag.current;
     const bord = e?.parentElement?.closest(SYNSFELT);
-    if (!e || !bord) return;
+    if (!e || !bord || !flate.current) return;
     const { scrollTop, scrollLeft } = bord;
     e.showPopover();
     maal(bord);
@@ -79,6 +84,8 @@ export function Storflate({
     const { signal } = slutt;
     const vakt = new ResizeObserver(() => maal(bord));
     vakt.observe(bord);
+    // Utsynet får mindre plass når den første kommentaren kommer.
+    vakt.observe(flate.current);
     window.visualViewport?.addEventListener('resize', () => maal(bord), { signal });
     window.visualViewport?.addEventListener('scroll', () => maal(bord), { signal });
     return () => {
@@ -93,6 +100,11 @@ export function Storflate({
 
   useLayoutEffect(() => utsyn.settRamme(plass.ramme), [plass.ramme]);
 
+  // Bildet sto i ro mens brukeren skrev. Nå kan det følge flaten igjen.
+  useLayoutEffect(() => {
+    if (storrelse && !skriver) utsyn.settFlate(storrelse, false);
+  }, [storrelse, skriver]);
+
   // Det som er valgt eller skrives i, skal synes, også når det velges med Tab eller flyttes med
   // piltastene, og når skjermtastaturet kommer opp.
   const objekt = valgt?.objekt;
@@ -104,9 +116,7 @@ export function Storflate({
       .find((h) => h.id === haandtak);
     const rekt: Rekt = fokusert
       ? { ...fokusert.punkt, bredde: 0, hoyde: 0 }
-      : objekt.type === 'tekstboks'
-        ? objekt.rekt
-        : omfang(objekt);
+      : flateTil(objekt, plass.markorradius);
     utsyn.vis(rekt, skriver);
   }, [objekt, haandtak, skriver, storrelse]);
 
@@ -203,37 +213,47 @@ export function Storflate({
     [plass, a, storrelse],
   );
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: zoom og hånd har egne knapper og snarveier
     <div
-      ref={flate}
+      ref={lag}
       className="storflate"
       popover="manual"
-      data-flate="bilde"
-      data-synsfelt=""
-      data-panorer={mellomrom || verktoy === PANORER || undefined}
       {...{ role: 'group', 'aria-label': `Rediger ${navn.toLowerCase()}` }}
-      onPointerDownCapture={vedNedForst}
-      // Ingenting i tegningen tok trykket, så det flytter utsynet.
-      onPointerDown={(e) => e.button === 0 && !e.defaultPrevented && !erEgen(e.target) && taTak(e)}
-      onPointerMoveCapture={vedFlytt}
-      onPointerUpCapture={vedOpp}
-      onPointerCancelCapture={vedOpp}
-      // Dokumentet under skal ikke flytte markøren eller fokus.
-      onMouseDown={(e) => !erEgen(e.target) && e.preventDefault()}
-      // På Linux limer midtre knapp inn i dokumentet når den slippes.
-      onMouseUp={(e) => e.button === 1 && e.preventDefault()}
-      onKeyDown={(e) => {
-        // Knappene oppå flaten har egne taster, og dokumentet får ikke se denne.
-        if (e.key !== 'Escape' || e.defaultPrevented || !erStor(redaktor.tilstand)) return;
-        if (!(e.target instanceof Element) || !e.target.closest('.storflateknapper')) return;
-        e.preventDefault();
-        redaktor.utfor(lukkStor);
-        redaktor.visning?.focus();
-      }}
     >
-      {utsynsplass && children(utsynsplass)}
-      <div className="storflateknapper" data-flate="lys" data-egne-hendelser="">
-        {knapper}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: zoom og hånd har egne knapper */}
+      <div
+        ref={flate}
+        className="utsyn"
+        data-flate="bilde"
+        data-synsfelt=""
+        data-panorer={mellomrom || verktoy === PANORER || undefined}
+        onPointerDownCapture={vedNedForst}
+        // Ingenting i tegningen tok trykket, så det flytter utsynet.
+        onPointerDown={(e) =>
+          e.button === 0 && !e.defaultPrevented && !erEgen(e.target) && taTak(e)
+        }
+        onPointerMoveCapture={vedFlytt}
+        onPointerUpCapture={vedOpp}
+        onPointerCancelCapture={vedOpp}
+        // Dokumentet under skal ikke flytte markøren eller fokus.
+        onMouseDown={(e) => !erEgen(e.target) && e.preventDefault()}
+        // På Linux limer midtre knapp inn i dokumentet når den slippes.
+        onMouseUp={(e) => e.button === 1 && e.preventDefault()}
+        onKeyDown={(e) => {
+          // Knappene oppå flaten har egne taster, og dokumentet får ikke se denne.
+          if (e.key !== 'Escape' || e.defaultPrevented || !erStor(redaktor.tilstand)) return;
+          if (!(e.target instanceof Element) || !e.target.closest('.storflateknapper')) return;
+          e.preventDefault();
+          redaktor.utfor(lukkStor);
+          redaktor.visning?.focus();
+        }}
+      >
+        {utsynsplass && children(utsynsplass)}
+        <div className="storflateknapper" data-flate="lys" data-egne-hendelser="">
+          {knapper}
+        </div>
+      </div>
+      <div className="storflateliste" data-flate="lys">
+        {liste}
       </div>
     </div>
   );

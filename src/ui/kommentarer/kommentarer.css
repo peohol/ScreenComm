@@ -1,0 +1,69 @@
+/* Kommentarlisten på skjermen. Målene som må stemme med arket, ligger i dokumentcss.ts. */
+
+.nummer {
+  /* Trykkflaten er større enn det som synes. */
+  --ekstra: calc(4px / var(--visningszoom, 1));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--ekstra)) calc(-2 * var(--ekstra));
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  & > svg {
+    display: block;
+    inline-size: 100%;
+    overflow: visible;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fokus);
+    outline-offset: 2px;
+  }
+}
+
+.kommentarer > li[data-flyttes] {
+  opacity: 0.35;
+}
+
+.kommentarfelt {
+  outline: none;
+  cursor: text;
+  scroll-margin-block: var(--luft-7);
+  /* Nummeret foran teksten skal også synes når arket er forstørret. */
+  scroll-margin-inline-start: calc(2.5em * var(--visningszoom, 1));
+
+  &[data-tom]::before {
+    content: "Skriv hva som skal endres";
+    float: inline-start;
+    block-size: 0;
+    color: var(--blekk-dempet);
+    pointer-events: none;
+  }
+}
+
+/* Samme gule ring rundt nummeret i listen og på bildet viser hva som hører sammen. */
+.kommentarer > li[data-valgt] > .nummer {
+  box-shadow: 0 0 0 calc(3px / var(--visningszoom, 1)) var(--tusj);
+}
+
+.flyttespoke[data-rund] {
+  border-radius: 50%;
+}
+
+@media (pointer: coarse) {
+  .nummer {
+    --ekstra: calc(7px / var(--visningszoom, 1));
+  }
+}

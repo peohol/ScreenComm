@@ -1,7 +1,17 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Objekt, Punkt, Rekt } from '../dokument/skjema';
 import { visTestdokument } from '../test/nettleser';
-import { apne, avsnitt, dokument, dra, objekter, paaSkjermen, siste } from '../test/tegning';
+import {
+  apne,
+  avsnitt,
+  bildet,
+  dokument,
+  dra,
+  naer,
+  objekter,
+  paaSkjermen,
+  siste,
+} from '../test/tegning';
 
 const BESKJAERING = { x: 200, y: 100, bredde: 1200, hoyde: 700 };
 
@@ -187,6 +197,36 @@ test('lupen viser fire ganger forstørrelse, med punktet som registreres i midte
   expect(ende.y).toBeCloseTo(pil.til.y, 3);
   await page.keyboard.up('Alt');
   await expect(lupen(page)).toHaveCount(0);
+});
+
+test('lupen viser punktet en nummermarkør peker på, og ikke markøren', async ({ page }) => {
+  await apneStor(page, 'nummermarkor');
+  // Dobbeltklikket som åpnet flaten, laget ingen kommentar.
+  expect((await bildet(page)).kommentarer).toEqual([]);
+  const punktet = async () => (await bildet(page)).kommentarer.at(-1)?.punkt;
+  const MARKOR = ':is(path, text)';
+  /** Drar med Alt nede, og sammenligner lupen med det som blir registrert. */
+  const draMedLupe = async (fra: Punkt, til: Punkt) => {
+    const [a, b] = [await stedet(page, fra.x, fra.y), await stedet(page, til.x, til.y)];
+    await page.keyboard.down('Alt');
+    await page.mouse.move(Math.round(a.x), Math.round(a.y));
+    await page.mouse.down();
+    await page.mouse.move(Math.round(b.x), Math.round(b.y), { steps: 4 });
+    await expect(lupen(page)).toBeVisible();
+    await expect(page.locator('.tegning').locator(MARKOR)).not.toHaveCount(0);
+    await expect(lupen(page).locator(MARKOR)).toHaveCount(0);
+    const sikte = await siktepunkt(page);
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    expect(await punktet()).toEqual(naer(sikte.x, sikte.y, 0.02));
+    return sikte;
+  };
+  const ny = await draMedLupe({ x: 300, y: 300 }, { x: 420, y: 340 });
+  expect(ny).toEqual(naer(420, 340, 2));
+  await page.keyboard.press('Escape');
+  // Flyttet ut over kanten blir den stående på bildet.
+  const flyttet = await draMedLupe(ny, { x: -5, y: 400 });
+  expect(flyttet.x).toBe(0);
 });
 
 test('lupen følger håndtaket som flyttes med piltastene når bryteren er på', async ({ page }) => {

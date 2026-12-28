@@ -36,7 +36,11 @@ export function useSynligFlate(redaktor: Redaktor) {
       rot.style.setProperty('--skall-hoyde', `${flate.height}px`);
       if (flate.height < hoyde) {
         clearTimeout(rulling);
-        rulling = setTimeout(() => redaktor.visMarkor(), 120);
+        rulling = setTimeout(() => {
+          const felt = document.activeElement?.closest('.kommentarfelt');
+          if (felt) felt.scrollIntoView({ block: 'nearest' });
+          else redaktor.visMarkor();
+        }, 120);
       }
       hoyde = flate.height;
     };

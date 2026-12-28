@@ -44,10 +44,10 @@ const SENERE = 100;
  * og handlingene på den valgte markeringen.
  */
 export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
-  const { leggTilPeker, fjernPeker, dupliser, flyttForover, flyttBakover, slettObjekt } =
-    objektkommandoer;
+  const { leggTilPeker, fjernPeker, dupliser, slettObjekt, ...andre } = objektkommandoer;
   const { redigerBilde, panorer } = storflatekommandoer;
   const valgt = valgtObjekt(redaktor.tilstand);
+  const erKommentar = valgt?.objekt.type === 'kommentar';
   const pekere = valgt?.objekt.type === 'tekstboks';
   const enkel = (k: Kommando, gruppe: string, viktig: number) =>
     enkeltverktoy(k, redaktor, gruppe, viktig);
@@ -66,10 +66,15 @@ export function Tegnelinje({ redaktor }: { redaktor: Redaktor }) {
     enkel(lupe, 'syn', LUPE),
     enkel(erStor(redaktor.tilstand) ? panorer : redigerBilde, 'syn', STOR),
     ...(pekere ? [enkel(leggTilPeker, 'objekt', SENERE)] : []),
-    ...(valgt ? [enkel(dupliser, 'objekt', SENERE), enkel(slettObjekt, 'objekt', SLETT)] : []),
+    ...(erKommentar
+      ? [enkel(andre.kommentarOpp, 'objekt', SENERE), enkel(andre.kommentarNed, 'objekt', SENERE)]
+      : valgt
+        ? [enkel(dupliser, 'objekt', SENERE)]
+        : []),
+    ...(valgt ? [enkel(slettObjekt, 'objekt', SLETT)] : []),
     enkel(bildekommandoer.settInnBilde, 'sett-inn', SENERE),
     ...(pekere ? bareIMer('flere', fjernPeker) : []),
-    ...(valgt ? bareIMer('flere', flyttForover, flyttBakover) : []),
+    ...(valgt && !erKommentar ? bareIMer('flere', andre.flyttForover, andre.flyttBakover) : []),
     ...bareIMer('laas', laasretning),
   ];
   return <Verktoyrad navn="Markeringer" verktoy={verktoy} />;

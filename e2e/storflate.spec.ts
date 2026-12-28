@@ -57,6 +57,47 @@ test('dobbeltklikk, pek, skriv og gå tilbake for å skrive videre', async ({ pa
   expect(feil).toEqual([]);
 });
 
+test('nummererte kommentarer skrives ved siden av bildet', async ({ page }) => {
+  await medBilde(page);
+  await page.getByRole('button', { name: 'Rediger bilde', exact: true }).click();
+  const utsyn = page.locator('.utsyn');
+  const forst = await utsyn.boundingBox();
+  await page.getByRole('button', { name: 'Nummerert kommentar', exact: true }).click();
+  for (const [x, y, tekst] of [
+    [500, 300, 'Større knapp'],
+    [700, 450, 'Kortere tekst'],
+  ] as const) {
+    await page.mouse.click(x, y);
+    await expect(page.locator('.kommentarfelt').last()).toBeFocused();
+    await page.keyboard.type(tekst);
+    await page.keyboard.press('Escape');
+  }
+  // Listen finnes bare ett sted, og dekker ikke bildet. Hele bildet synes fortsatt.
+  await expect(page.locator('.kommentarer')).toHaveCount(1);
+  const felt = page.locator('.storflate .kommentarfelt');
+  await expect(felt).toHaveText(['Større knapp', 'Kortere tekst']);
+  const [naa, bildet, listen] = await Promise.all(
+    [utsyn, page.locator('.bildeflate image'), page.locator('.storflateliste')].map((l) =>
+      l.boundingBox(),
+    ),
+  );
+  if (!forst || !naa || !bildet || !listen) throw new Error('Mangler en flate');
+  expect(naa.width).toBeCloseTo(forst.width - listen.width, 0);
+  expect(bildet.x + bildet.width).toBeLessThan(listen.x);
+
+  // Rekkefølgen kan endres her også.
+  const [en, to] = await Promise.all(
+    [0, 1].map((i) => page.locator('.storflate .nummer').nth(i).boundingBox()),
+  );
+  if (!en || !to) throw new Error('Mangler et nummer');
+  await dra(page, [to.x + 5, to.y + 5], [en.x + 8, en.y - 2]);
+  await expect(felt).toHaveText(['Kortere tekst', 'Større knapp']);
+
+  await tilbake(page).click();
+  await expect(flaten(page)).toHaveCount(0);
+  await expect(page.locator('.kommentarfelt')).toHaveText(['Kortere tekst', 'Større knapp']);
+});
+
 test('å skrive, lime inn et bilde eller eksportere virker rett fra den store flaten', async ({
   page,
 }) => {

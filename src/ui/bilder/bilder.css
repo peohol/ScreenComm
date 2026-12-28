@@ -80,10 +80,12 @@
 /* Viser hvor et bilde som dras eller slippes, havner. */
 .slippmerke {
   position: fixed;
-  z-index: calc(var(--lag-linje) - 1);
   inset: 0 auto auto 0;
   block-size: 3px;
-  margin-block-start: -1.5px;
+  margin: -1.5px 0 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
   border-radius: 2px;
   background: var(--bilde);
   pointer-events: none;
@@ -103,9 +105,11 @@
 
 .flyttespoke {
   position: fixed;
-  z-index: var(--lag-tips);
   inset: 0 auto auto 0;
   margin: 12px 0 0 12px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
   background: var(--ark);
   box-shadow: var(--skygge-meny);
   opacity: 0.9;

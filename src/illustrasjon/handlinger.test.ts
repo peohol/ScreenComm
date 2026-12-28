@@ -83,7 +83,7 @@ const nyBoks = (r: Redaktor): Objekt => {
     utseende: { ...GRUNNUTSEENDE, ...verktoy.standard },
     laast: false,
   });
-  if (!objekt) throw new Error('Mangler boks');
+  if (objekt?.type !== 'tekstboks') throw new Error('Mangler boks');
   return objekt;
 };
 
