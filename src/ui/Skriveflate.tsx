@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal, type Ombryting } from '../gjengivelse/ombryting';
-import { Illustrasjon } from '../illustrasjon/Illustrasjon';
+import { Tegneflate } from '../illustrasjon/Tegneflate';
 import type { Festelager } from '../illustrasjon/visning';
 import { type Modus, type Visningsvalg, visning } from '../kommandoer/visning';
 import { ARKLUFT } from '../redigering/avledet';
@@ -18,6 +18,7 @@ import type { Redaktor } from '../redigering/redaktor';
 import { Oppfordring } from './Oppfordring';
 import './skriveflate.css';
 import { Drahandtak } from './bilder/Drahandtak';
+import { Kommentarliste } from './kommentarer/Kommentarliste';
 
 const PIKSLER_PER_PUNKT = 96 / 72;
 const STAENDE = arkmaal('staende');
@@ -78,7 +79,7 @@ export function Skriveflate({
     return () => vakt.disconnect();
   }, []);
 
-  const { innhold, ombryting } = redaktor.avledet;
+  const { innhold, ombryting, nummerering } = redaktor.avledet;
   const { modus, zoom, flate, marg } = oppsett(bredde || window.innerWidth, valg, ombryting);
   const arkhoyde = ombryting.ark.reduce((sum, a) => sum + a.hoyde + ARKLUFT, -ARKLUFT);
 
@@ -153,11 +154,14 @@ export function Skriveflate({
       {festet.map(({ id, sted }) => {
         const blokk = innhold.blokker.findIndex((b) => b.type === 'illustrasjon' && b.id === id);
         const data = innhold.blokker[blokk];
-        if (data?.type !== 'illustrasjon') return null;
+        const plass = ombryting.plass.get(id);
+        if (data?.type !== 'illustrasjon' || !plass) return null;
+        const navn = `Bilde ${nummerering.bilder.get(id)}`;
         return createPortal(
           <>
             <Drahandtak id={id} redaktor={redaktor} />
-            <Illustrasjon {...{ data, blokk, redaktor, bildeadresse }} />
+            <Tegneflate {...{ data, plass, navn, redaktor, bildeadresse }} />
+            <Kommentarliste {...{ data, blokk, redaktor }} />
           </>,
           sted,
           id,

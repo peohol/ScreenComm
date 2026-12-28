@@ -1,14 +1,15 @@
-import { tekstfarge } from '../../design/dokumentstil';
 import { nyId } from '../../dokument/lag';
 import { bunn, hoyre, mellom, senter } from '../../dokument/rekt';
 import type { ObjektAv, Peker, Punkt, Rekt } from '../../dokument/skjema';
 import { pekerstart } from '../../geometri/former';
 import { laasKvadrat, laasRetning, pluss } from '../../geometri/laas';
 import { avstandTilLinje, trefferRekt } from '../../geometri/treff';
+import { lesbarTekstfarge } from '../../gjengivelse/lesbarhet';
 import { TEKSTBOKSLUFT, tekstboksoppsett } from '../../gjengivelse/tekstboks';
 import {
   fellesfelt,
   type Haandtak,
+  iKorthet,
   type Objektregler,
   type Omgivelser,
   strekfelt,
@@ -28,19 +29,6 @@ const TYNNESTE_PEKER = 1.5;
 export const NY_PEKER = 'ny-peker';
 
 const HVIT = '#FFFFFF';
-/** Blekk på lyse bakgrunner og hvit på mørke, slik at teksten alltid kan leses. */
-export function lesbarTekstfarge(bakgrunn: string | null): string {
-  if (!bakgrunn) return tekstfarge;
-  const lysstyrke = (farge: string) => {
-    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
-      const k = Number.parseInt(farge.slice(i, i + 2), 16) / 255;
-      return k <= 0.04045 ? k / 12.92 : ((k + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [bak, blekk] = [lysstyrke(bakgrunn), lysstyrke(tekstfarge)];
-  return 1.05 / (bak + 0.05) > (bak + 0.05) / (blekk + 0.05) ? HVIT : tekstfarge;
-}
 
 /** Høyden følger alltid teksten. */
 export const medHoyde = (boks: Tekstboks, { maaler }: Omgivelser): Tekstboks => {
@@ -106,11 +94,7 @@ const nypekerpunkt = ({ rekt, pekere }: Tekstboks, punkt: number): Punkt => {
 };
 
 export const tekstboks: Objektregler<Tekstboks> = {
-  navn: (o) => {
-    const [linje = ''] = o.tekst.trim().split('\n');
-    const kort = linje.length > 40 ? `${linje.slice(0, 40)}…` : linje;
-    return kort ? `Tekstboks «${kort}»` : 'Tekstboks';
-  },
+  navn: ({ tekst }) => (tekst.trim() ? `Tekstboks ${iKorthet(tekst)}` : 'Tekstboks'),
   verktoy: (o) => (o.pekere.length > 0 ? 'tekstboks-peker' : 'tekstboks'),
   flytt: (o, dx, dy) => ({ ...o, rekt: flyttRekt(o.rekt, dx, dy) }),
   treffer: (o, p, margin) =>
@@ -237,7 +221,7 @@ function boksVed(ved: Punkt, maal: Punkt, g: Tegnegrunnlag): Tekstboks {
   return { ...boks, rekt: { ...plass, bredde, hoyde } };
 }
 
-export const tekstboksverktoyene: readonly Verktoy[] = [
+export const tekstboksverktoyene: readonly [medPeker: Verktoy, uten: Verktoy] = [
   {
     id: 'tekstboks-peker',
     navn: 'Tekstboks med peker',

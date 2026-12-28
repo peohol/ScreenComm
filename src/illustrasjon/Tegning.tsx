@@ -8,7 +8,8 @@ export function Tegning({
   bilde,
 }: {
   elementer: readonly Tegneelement[];
-  bilde: { adresse: string; bredde: number; hoyde: number };
+  /** Trengs bare når elementene har bilder. */
+  bilde?: { adresse: string; bredde: number; hoyde: number };
 }) {
   return elementer.map((e, i) => {
     switch (e.type) {
@@ -47,6 +48,7 @@ export function Tegning({
           </text>
         );
       case 'bilde':
+        if (!bilde) return null;
         return (
           <svg
             // biome-ignore lint/suspicious/noArrayIndexKey: se over
@@ -62,7 +64,7 @@ export function Tegning({
         );
       case 'gruppe': {
         const { skala, dx, dy } = e.avbildning;
-        const barn = <Tegning elementer={e.elementer} bilde={bilde} />;
+        const barn = <Tegning elementer={e.elementer} {...(bilde && { bilde })} />;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: se over
           <g key={i} transform={`translate(${dx} ${dy}) scale(${skala})`}>
