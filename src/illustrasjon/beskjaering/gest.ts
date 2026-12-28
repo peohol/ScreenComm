@@ -1,15 +1,39 @@
-import { bunn, harPunkt, hoyre, mellom } from '../../dokument/rekt';
-import type { Illustrasjon, Punkt } from '../../dokument/skjema';
-import { erBeskaaret, flyttBeskjaering, medBeskjaering } from '../../geometri/beskjaering';
+import { bunn, harPunkt, hoyre, mellom, utvid } from '../../dokument/rekt';
+import type { Illustrasjon, Punkt, Rekt } from '../../dokument/skjema';
+import {
+  erBeskaaret,
+  flyttBeskjaering,
+  heleBildet,
+  medBeskjaering,
+  paaBildet,
+} from '../../geometri/beskjaering';
 import { laasKvadrat, laasRetning, pluss, siktKvadrat } from '../../geometri/laas';
 import type { Redaktor } from '../../redigering/redaktor';
 import type { Gest } from '../gest';
 import type { Haandtak } from '../objekter/regler';
-import { draRekt, siktRekt } from '../objekter/rekthaandtak';
+import { draRekt, rekthaandtak, siktRekt } from '../objekter/rekthaandtak';
 import { settBeskjaering, velgKant } from './handlinger';
 
 const naermest = (verdi: number, a: number, b: number) =>
   Math.abs(verdi - a) <= Math.abs(verdi - b) ? a : b;
+
+/** Et nytt utsnitt må være så mange ganger større enn treffmarginen. Ellers var det et feiltrykk. */
+const MINSTE_NYE = 3;
+
+/**
+ * Kanten eller hjørnet et trykk gjelder. Hele kanten kan dras, ikke bare håndtakene. `margin` er
+ * hvor langt unna det kan trykkes, i kildepiksler.
+ */
+export function kantVed(r: Rekt, p: Punkt, margin: number): Haandtak | null {
+  if (!harPunkt(utvid(r, margin), p)) return null;
+  // Et lite utsnitt må fortsatt ha plass i midten til å bli flyttet.
+  const side = (verdi: number, fra: number, til: number, navn: [string, string]) => {
+    const innenfor = Math.min(margin, (til - fra) / 3);
+    return verdi <= fra + innenfor ? navn[0] : verdi >= til - innenfor ? navn[1] : '';
+  };
+  const id = side(p.y, r.y, bunn(r), ['n', 's']) + side(p.x, r.x, hoyre(r), ['v', 'o']);
+  return rekthaandtak(r, [id])[0] ?? null;
+}
 
 /** Om et drag herfra flytter utsnittet. Ellers tegner det et nytt. */
 export const flytterUtsnittet = (ill: Illustrasjon, p: Punkt): boolean =>
@@ -20,6 +44,7 @@ export function beskjaer(
   ill: Illustrasjon,
   kant: Haandtak | null,
   start: Punkt,
+  margin: number,
 ): Gest {
   const { beskjaering } = ill;
   const flytter = !kant && flytterUtsnittet(ill, start);
@@ -34,17 +59,23 @@ export function beskjaer(
       const mot = laast ? laasRetning(start, til) : til;
       return flyttBeskjaering(ill, mot.x - start.x, mot.y - start.y);
     }
-    return medBeskjaering(ill, mellom(start, laast ? laasKvadrat(start, til) : til));
+    const nytt = mellom(start, laast ? laasKvadrat(start, til) : til);
+    const stort = Math.min(nytt.bredde, nytt.hoyde) >= MINSTE_NYE * margin;
+    return stort ? medBeskjaering(ill, nytt) : ill;
   };
   /** Hjørnet eller kanten slik den blir, på en hel piksel innenfor originalen. */
   const sikt = (til: Punkt, laast: boolean): Punkt => {
     const p = kant
       ? siktRekt(beskjaering, kant.id, treffpunkt(til), laast)
       : siktKvadrat(start, til, laast);
-    const { beskjaering: r } = lag(til, laast);
+    const ny = lag(til, laast);
+    // Foreløpig for lite til å bli et nytt utsnitt.
+    if (!kant && ny === ill) return paaBildet(p, heleBildet(ill));
+    const r = ny.beskjaering;
+    // Langs kanten vises stedet der den ble tatt tak i.
     return {
-      x: kant && !kant.id.match(/[vo]/) ? p.x : naermest(p.x, r.x, hoyre(r)),
-      y: kant && !kant.id.match(/[ns]/) ? p.y : naermest(p.y, r.y, bunn(r)),
+      x: kant && !/[vo]/.test(kant.id) ? til.x : naermest(p.x, r.x, hoyre(r)),
+      y: kant && !/[ns]/.test(kant.id) ? til.y : naermest(p.y, r.y, bunn(r)),
     };
   };
   return {

@@ -2,6 +2,7 @@
 .storrelse {
   --maal: calc(var(--handtak-treff) / var(--visningszoom, 1));
   position: absolute;
+  top: var(--bunn);
   display: grid;
   place-items: center;
   inline-size: var(--maal);
@@ -15,8 +16,9 @@
   touch-action: none;
 }
 
-/* Bildet går helt ut til kanten av en smal skjerm. Håndtaket står da rett under hjørnet. */
+/* Bildet går helt ut til kanten av en smal skjerm. Håndtaket står da under alt som hører til. */
 [data-smal] .storrelse {
+  top: 100%;
   translate: -70% 0;
 }
 
