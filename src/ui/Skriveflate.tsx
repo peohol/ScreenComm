@@ -1,7 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { arkmaal } from '../gjengivelse/ombryting';
-import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Illustrasjon } from '../illustrasjon/Illustrasjon';
 import type { Festelager } from '../illustrasjon/visning';
 import { ARKLUFT } from '../redigering/avledet';
@@ -15,12 +14,10 @@ const BREDDE = arkmaal('liggende').bredde;
 export function Skriveflate({
   redaktor,
   fester,
-  maaler,
   bildeadresse,
 }: {
   redaktor: Redaktor;
   fester: Festelager;
-  maaler: Tekstmaaler;
   bildeadresse: (id: string) => string;
 }) {
   const sted = useRef<HTMLDivElement>(null);
@@ -59,14 +56,14 @@ export function Skriveflate({
       <div className="blad" style={{ paddingTop: `${marg.topp}pt`, minHeight: `${topp}pt` }}>
         <div ref={sted} />
       </div>
-      {festet.map(({ id, sted, valgt }) => {
+      {festet.map(({ id, sted }) => {
         const blokk = innhold.blokker.findIndex((b) => b.type === 'illustrasjon' && b.id === id);
         const data = innhold.blokker[blokk];
         if (data?.type !== 'illustrasjon') return null;
         return createPortal(
           <>
             <Drahandtak id={id} redaktor={redaktor} />
-            <Illustrasjon {...{ data, blokk, valgt, redaktor, maaler, bildeadresse }} />
+            <Illustrasjon {...{ data, blokk, redaktor, bildeadresse }} />
           </>,
           sted,
           id,

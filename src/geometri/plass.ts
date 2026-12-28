@@ -15,6 +15,11 @@ export interface Illustrasjonsplass {
   tilArk: Avbildning;
   bredde: number;
   hoyde: number;
+  /**
+   * Kildepiksler per punkt på arket, før bildet eventuelt krympes for å gi plass til utvendige
+   * bokser. Nye markeringer måles med denne, så de blir like store uansett rekkefølge.
+   */
+  punkt: number;
   /** Radius på nummermarkørene i kildepiksler. */
   markorradius: number;
 }
@@ -30,7 +35,8 @@ export function illustrasjonsplass(
   const { beskjaering, visningsbredde } = synlig;
   const onsket = visningsbredde === null ? NATURLIG_SKALA : visningsbredde / beskjaering.bredde;
   const uten = Math.min(onsket, maks.bredde / beskjaering.bredde, maks.hoyde / beskjaering.hoyde);
-  const markorradius = MARKORRADIUS / uten;
+  const punkt = 1 / uten;
+  const markorradius = MARKORRADIUS * punkt;
 
   const ramme = union([
     beskjaering,
@@ -43,6 +49,7 @@ export function illustrasjonsplass(
     tilArk: plasser(ramme, skala),
     bredde: ramme.bredde * skala,
     hoyde: ramme.hoyde * skala,
+    punkt,
     markorradius,
   };
 }

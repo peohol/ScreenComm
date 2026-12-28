@@ -7,7 +7,9 @@ import { lagPdf } from '../deling/pdf';
 import type { Dokument } from '../dokument/skjema';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
+import { snarveier } from '../kommandoer/register';
 import { Redaktor } from '../redigering/redaktor';
 import { Skriveflate } from '../ui/Skriveflate';
 import { TESTBILDE } from './testdokument';
@@ -51,13 +53,15 @@ export async function visDokument(dokument: Dokument): Promise<Redaktor> {
       bildeadresse,
       hentOriginal: async () => bilde,
       illustrasjonsvisning: fester.lagVisning,
+      utvidelser: [tegnetilstand(maaler)],
+      snarveier,
       leggTilBilde: async () => TESTBILDE,
     },
     dokument,
   );
   const sted = document.createElement('div');
   document.body.replaceChildren(sted);
-  createRoot(sted).render(<Skriveflate {...{ redaktor, fester, maaler, bildeadresse }} />);
+  createRoot(sted).render(<Skriveflate {...{ redaktor, fester, bildeadresse }} />);
   await document.fonts.ready;
   return redaktor;
 }

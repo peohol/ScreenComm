@@ -1,25 +1,19 @@
 import type { Illustrasjon as Data } from '../dokument/skjema';
 import type { Ark } from '../gjengivelse/ombryting';
-import { tegnIllustrasjon } from '../gjengivelse/tegnillustrasjon';
-import type { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { arkskille } from '../redigering/avledet';
 import type { Redaktor } from '../redigering/redaktor';
-import { Tegning, visningsrute } from './Tegning';
+import { Tegneflate } from './Tegneflate';
 
 /** Bildet med markeringer, og kommentarlisten under. Størrelsen bestemmes av ombrytingen. */
 export function Illustrasjon({
   data,
   blokk,
-  valgt,
   redaktor,
-  maaler,
   bildeadresse,
 }: {
   data: Data;
   blokk: number;
-  valgt: boolean;
   redaktor: Redaktor;
-  maaler: Tekstmaaler;
   bildeadresse: (id: string) => string;
 }) {
   const { ombryting, nummerering, synlighet } = redaktor.avledet;
@@ -40,19 +34,7 @@ export function Illustrasjon({
 
   return (
     <>
-      <svg
-        className="tegning"
-        data-valgt={valgt || undefined}
-        role="img"
-        aria-label={`Bilde ${nummer}`}
-        viewBox={visningsrute(plass.ramme)}
-        style={{ width: `${plass.bredde}pt`, height: `${plass.hoyde}pt` }}
-      >
-        <Tegning
-          elementer={tegnIllustrasjon(synlig, nummerering.kommentarer, plass.markorradius, maaler)}
-          bilde={{ adresse: bildeadresse(data.bildeId), ...data.kildestorrelse }}
-        />
-      </svg>
+      <Tegneflate {...{ data, plass, redaktor, bildeadresse }} navn={`Bilde ${nummer}`} />
       {synlig.kommentarer.length > 0 && (
         <>
           {skilleForListe !== null && <Arkskille hoyde={skilleForListe} />}

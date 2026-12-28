@@ -1,0 +1,80 @@
+.tegnegruppe {
+  display: flex;
+  flex: none;
+  gap: var(--luft-1);
+}
+
+.tegnegruppe + .tegnegruppe {
+  margin-inline-start: var(--luft-3);
+  padding-inline-start: var(--luft-3);
+  border-inline-start: 1px solid var(--strek);
+}
+
+.valgrad {
+  display: flex;
+  gap: var(--luft-2);
+  margin: 0;
+  padding: var(--luft-2) var(--luft-4);
+  border: 0;
+
+  & legend {
+    padding: 0 0 var(--luft-2);
+    font-size: var(--tekst-xs);
+    color: var(--blekk-dempet);
+  }
+
+  & button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    box-sizing: border-box;
+    min-inline-size: 2.75rem;
+    block-size: calc(var(--knapp) + var(--luft-2));
+    padding: 0 var(--luft-3);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--hjorne-m);
+    background: none;
+    color: inherit;
+
+    &:hover {
+      background: var(--peker-over);
+    }
+
+    &[aria-checked="true"] {
+      background: var(--valgt);
+      box-shadow: inset 0 -2px var(--valgt-merke);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--fokus);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.strekprove {
+  inline-size: 1.75rem;
+  block-size: min(var(--tykkelse), 1.25rem);
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.skriftprove {
+  font-weight: var(--vekt-middels);
+  line-height: 1;
+}
+
+.hjorneprove {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border: 2px solid currentColor;
+  border-inline-end: 0;
+  border-block-end: 0;
+}
+
+.dekkprove {
+  inline-size: 1.75rem;
+  block-size: 1rem;
+  border-radius: var(--hjorne-s);
+}

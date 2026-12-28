@@ -3,8 +3,12 @@ import './app.css';
 import { filnavn } from '../dokument/tittel';
 import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
+import { aktivIllustrasjon, tegnetilstand } from '../illustrasjon/tilstand';
 import { Festelager } from '../illustrasjon/visning';
-import { kommandoer, snarveier } from '../kommandoer/register';
+import { bildekommandoer } from '../kommandoer/bilde';
+import { historikkommandoer } from '../kommandoer/historikk';
+import { snarveier } from '../kommandoer/register';
+import { tekstkommandoer } from '../kommandoer/tekst';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
@@ -14,6 +18,7 @@ import { Knapp, Kommandoknapp } from './Knapp';
 import { kobleOkt } from './kobling';
 import { lastNed } from './lastNed';
 import { Skriveflate } from './Skriveflate';
+import { Tegnelinje } from './tegning/Tegnelinje';
 import { Verktoytips } from './Verktoytips';
 
 async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['visFeil']) {
@@ -27,6 +32,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
       snarveier,
       vedBildefeil,
       illustrasjonsvisning: fester.lagVisning,
+      utvidelser: [tegnetilstand(maaler)],
       leggTilBilde: (blob) => okt.leggTilBilde(blob),
       bildeadresse: (id) => okt.bildeadresse(id),
       hentOriginal: (id) => okt.hentOriginal(id),
@@ -84,9 +90,17 @@ function Arbeid({
         <div className="verktoylinje">
           <Dokumentlinje okt={okt} handlinger={handlinger} />
           <div className="verktoy" role="toolbar" aria-label="Verktøy">
-            {Object.values(kommandoer).map((k) => (
+            {Object.values(historikkommandoer).map((k) => (
               <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
             ))}
+            {aktivIllustrasjon(redaktor.tilstand) ? (
+              <Tegnelinje redaktor={redaktor} />
+            ) : (
+              Object.values(tekstkommandoer).map((k) => (
+                <Kommandoknapp key={k.id} kommando={k} redaktor={redaktor} />
+              ))
+            )}
+            <Kommandoknapp kommando={bildekommandoer.settInnBilde} redaktor={redaktor} />
             <Knapp
               navn="Eksporter PDF"
               ikon="pdf"
@@ -97,10 +111,7 @@ function Arbeid({
         <Varsel okt={okt} handlinger={handlinger} />
       </header>
       <main className="skrivebord">
-        <Skriveflate
-          {...{ redaktor, fester, maaler }}
-          bildeadresse={(id) => okt.bildeadresse(id)}
-        />
+        <Skriveflate {...{ redaktor, fester }} bildeadresse={(id) => okt.bildeadresse(id)} />
       </main>
       <Verktoytips />
     </>
