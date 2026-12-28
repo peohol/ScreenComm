@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Kommando } from '../kommandoer/kommando';
+import { type Kommando, synligSnarvei } from '../kommandoer/kommando';
 import { ariaSnarvei, visSnarvei } from '../kommandoer/snarvei';
 import type { Redaktor } from '../redigering/redaktor';
 import { Ikon } from './Ikon';
@@ -35,7 +35,7 @@ export const fraKommando = (kommando: Kommando, redaktor: Redaktor): Menyvalg =>
   id: kommando.id,
   navn: kommando.navn,
   ikon: kommando.ikon,
-  snarvei: kommando.snarveier?.[0],
+  snarvei: synligSnarvei(kommando),
   skriv: kommando.skriv,
   fare: kommando.fare,
   paa: kommando.erPaa?.(redaktor.tilstand),

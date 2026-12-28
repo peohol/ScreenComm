@@ -1,15 +1,24 @@
 import type { Command } from 'prosemirror-state';
 import { bildekommandoer } from './bilde';
+import { fargekommandoer } from './farger';
 import { historikkommandoer } from './historikk';
 import type { Kommando } from './kommando';
+import { sidekommandoer } from './side';
 import { tegnekommandoer } from './tegning';
-import { tekstkommandoer } from './tekst';
+import { stilkommandoer, tekstkommandoer } from './tekst';
+import { utklippskommandoer } from './utklipp';
+import { visningskommandoer } from './visning';
 
 /** Alle handlinger i appen. Nye områder legges i egne filer og tas med her. */
 export const kommandoer = {
   ...historikkommandoer,
+  ...stilkommandoer,
   ...tekstkommandoer,
+  ...fargekommandoer,
   ...bildekommandoer,
+  ...sidekommandoer,
+  ...utklippskommandoer,
+  ...visningskommandoer,
   ...tegnekommandoer,
 };
 
