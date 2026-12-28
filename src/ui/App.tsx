@@ -14,6 +14,7 @@ import { Varsel } from './dokumenter/Varsel';
 import { Kommandoknapp } from './Knapp';
 import { kobleOkt } from './kobling';
 import { Skriveflate } from './Skriveflate';
+import { Verktoytips } from './Verktoytips';
 
 async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['visFeil']) {
   // Vent på dokumentet, så brukeren aldri begynner på et ark som blir byttet ut.
@@ -86,6 +87,7 @@ function Arbeid({
           bildeadresse={(id) => okt.bildeadresse(id)}
         />
       </main>
+      <Verktoytips />
     </>
   );
 }
