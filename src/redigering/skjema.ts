@@ -67,9 +67,8 @@ const nodes = {
     group: 'blokk',
     atom: true,
     selectable: true,
-    draggable: true,
     attrs: { data: {} },
-    // Uten parseDOM: bilder kommer bare inn gjennom innsettingen, aldri fra innlimt HTML.
+    // Uten parseDOM: fremmed HTML kan aldri lage illustrasjoner. Se utklipp.ts for kopiering.
     toDOM: () => ['figure', { 'data-illustrasjon': '' }],
   },
   sideskift: {

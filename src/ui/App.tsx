@@ -5,7 +5,6 @@ import { lastFonter } from '../gjengivelse/lastfonter';
 import { Tekstmaaler } from '../gjengivelse/tekstmaal';
 import { Festelager } from '../illustrasjon/visning';
 import { kommandoer, snarveier } from '../kommandoer/register';
-import { Bildefeil } from '../lagring/bildekilde';
 import type { Okt } from '../lagring/okt';
 import { Redaktor } from '../redigering/redaktor';
 import { type Handlinger, useHandlinger } from './dokumenter/bruk';
@@ -30,6 +29,7 @@ async function start(okt: Okt, klar: Promise<void>, vedBildefeil: Handlinger['vi
       illustrasjonsvisning: fester.lagVisning,
       leggTilBilde: (blob) => okt.leggTilBilde(blob),
       bildeadresse: (id) => okt.bildeadresse(id),
+      hentOriginal: (id) => okt.hentOriginal(id),
     },
     okt.aktivt(),
   );
@@ -63,11 +63,6 @@ function Arbeid({
   useSyncExternalStore(redaktor.lytt, () => redaktor.tilstand);
   useEffect(() => kobleOkt(okt, redaktor), [okt, redaktor]);
 
-  const hentOriginal = async (id: string) => {
-    const bilde = await okt.hentBilde(id);
-    if (!bilde) throw new Bildefeil('Et bilde i dokumentet mangler, så det kan ikke eksporteres.');
-    return bilde.blob;
-  };
   const eksporter = async () => {
     // Eksporten er stor og hentes først når den trengs.
     const [{ klargjorForDeling }, { lagPdf }] = await Promise.all([
@@ -76,7 +71,7 @@ function Arbeid({
     ]);
     const dokument = okt.aktivt();
     const pdf = await lagPdf(
-      await klargjorForDeling(dokument, hentOriginal, maaler),
+      await klargjorForDeling(dokument, (id) => okt.hentOriginal(id), maaler),
       maaler.fonter,
     );
     const fil = new Blob([new Uint8Array(pdf)], { type: 'application/pdf' });

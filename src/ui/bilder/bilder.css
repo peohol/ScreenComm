@@ -1,0 +1,138 @@
+.dokument figure {
+  position: relative;
+  scroll-margin-block: calc(var(--verktoylinje) + var(--luft-6)) var(--luft-7);
+}
+
+/* Bildet dimmes der det står mens det flyttes. */
+.dokument figure[data-flyttes] > .tegning {
+  opacity: 0.35;
+}
+
+/* Ligger i margen og er like stort på skjermen uansett visningszoom. */
+.drahandtak {
+  --storrelse: calc(var(--knapp) / var(--visningszoom, 1));
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 100%;
+  display: grid;
+  place-items: center;
+  block-size: var(--storrelse);
+  inline-size: var(--storrelse);
+  margin-inline-end: calc(var(--luft-3) / var(--visningszoom, 1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--hjorne-m);
+  background: none;
+  color: var(--blekk-dempet);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity var(--tid-rask);
+
+  &:hover {
+    background: var(--peker-over);
+    color: var(--blekk);
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--fokus);
+    outline-offset: 2px;
+    opacity: 1;
+  }
+
+  figure:hover > &,
+  figure:has(> .tegning[data-valgt]) > & {
+    opacity: 1;
+  }
+}
+
+/* Broen over luften mellom bildet og håndtaket, så det ikke forsvinner på veien. */
+.drahandtak::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--luft-3)) 0 0;
+}
+
+.drahandtak .ikon {
+  scale: calc(1 / var(--visningszoom, 1));
+}
+
+/* Uten plass i margen svever håndtaket over hjørnet av bildet, bare når bildet er valgt. */
+@media (max-width: 48rem) {
+  .drahandtak {
+    inset-inline: 0 auto;
+    translate: 0 -50%;
+    background: var(--flate);
+    box-shadow: var(--skygge-meny);
+    pointer-events: none;
+
+    figure:has(> .tegning[data-valgt]) > & {
+      pointer-events: auto;
+    }
+  }
+}
+
+/* Viser hvor et bilde som dras eller slippes, havner. */
+.slippmerke {
+  position: fixed;
+  z-index: calc(var(--lag-linje) - 1);
+  inset: 0 auto auto 0;
+  block-size: 3px;
+  margin-block-start: -1.5px;
+  border-radius: 2px;
+  background: var(--bilde);
+  pointer-events: none;
+}
+
+.slippmerke::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 50%;
+  background: var(--bilde);
+  translate: -100% -50%;
+}
+
+.flyttespoke {
+  position: fixed;
+  z-index: var(--lag-tips);
+  inset: 0 auto auto 0;
+  margin: 12px 0 0 12px;
+  background: var(--ark);
+  box-shadow: var(--skygge-meny);
+  opacity: 0.9;
+  pointer-events: none;
+
+  & > svg {
+    display: block;
+  }
+}
+
+/* Vises bare når klargjøringen av et bilde tar så lang tid at den merkes. */
+.plassholder {
+  display: inline-block;
+  inline-size: 3px;
+  block-size: 1em;
+  margin-inline: -1.5px;
+  border-radius: 2px;
+  background: var(--bilde);
+  vertical-align: text-bottom;
+  opacity: 0;
+  animation: plassholder 900ms 300ms ease-in-out infinite alternate;
+}
+
+@keyframes plassholder {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
