@@ -54,4 +54,11 @@ En del bruker bare delene som er nevnt, og `src/design`. Trenger to deler det sa
 
 ## Utrulling
 
-`npm run build` lager en ferdig, statisk app i `dist/` som kan ligge på en hvilken som helst sti. Sikkerhetsreglene (CSP) bygges inn i siden. `vercel.json` sørger for at bare endringer på `main` som påvirker appen, rulles ut hvis repoet kobles til Vercel. Slik kobling er ikke opprettet.
+`npm run build` lager en ferdig, statisk app i `dist/` som kan ligge på en hvilken som helst sti. Sikkerhetsreglene (CSP) bygges inn i siden.
+
+Appen ligger på <https://screencomm.vercel.app>. Vercel-prosjektet `screencomm` er koblet til repoet og publiserer det som slås sammen til `main`. `vercel.json` styrer omfanget:
+
+- Andre grener publiseres ikke, så PR-er får ingen automatisk forhåndsvisning. Lag en for hånd bare når et menneske må vurdere utseendet før sammenslåing.
+- Bygget hoppes over når ingen filer appen bygges av, er endret siden forrige publisering. Får bygget en ny kilde utenfor listen i `ignoreCommand`, må listen utvides.
+
+Kontroller at publiseringen lyktes etter sammenslåing av en endring i appen. En feil som er publisert, rettes ved å tilbakeføre endringen på `main`.
