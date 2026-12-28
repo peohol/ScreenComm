@@ -178,7 +178,8 @@ describe('nye tekstbokser', () => {
   it('kommer med i dokumentet når de får tekst, sammen med teksten', () => {
     const { redaktor, gjor, ider, objekt, tegning } = lag();
     const for_ = redaktor.avledet.innhold;
-    gjor(velgObjekt('ill-1', null), settInn('ill-1', nyBoks(redaktor), true));
+    gjor(velgObjekt('ill-1', null));
+    gjor(settInn('ill-1', nyBoks(redaktor), true));
     expect(redaktor.avledet.innhold).toBe(for_);
     expect(valgtObjekt(redaktor.tilstand)?.objekt.id).toBe('ny');
     // Farge og plass kan endres før det er skrevet noe.
@@ -201,7 +202,8 @@ describe('nye tekstbokser', () => {
   it('etterlater ingenting når de forlates tomme', () => {
     const { redaktor, gjor } = lag();
     const for_ = redaktor.avledet.innhold;
-    gjor(velgObjekt('ill-1', null), settInn('ill-1', nyBoks(redaktor), true), avbryt);
+    gjor(velgObjekt('ill-1', null));
+    gjor(settInn('ill-1', nyBoks(redaktor), true), avbryt);
     expect(redaktor.avledet.innhold).toBe(for_);
     gjor(settInn('ill-1', nyBoks(redaktor), true), (s, d) => {
       d?.(s.tr.setSelection(TextSelection.create(s.doc, 1)));

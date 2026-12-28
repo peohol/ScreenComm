@@ -136,8 +136,12 @@ export function draHaandtak(
       // Pekerspissen beholder fokus, så den kan finjusteres med piltastene eller fjernes.
       const spiss =
         haandtak.id === NY_PEKER && ny.type === 'tekstboks' ? ny.pekere.at(-1)?.id : haandtak.id;
-      const beholder = !skriver && (haandtak.art === 'maal' || haandtak.art === 'ny');
-      lagre(redaktor, ill, ny, beholder ? (spiss ?? null) : null);
+      const beholder =
+        !skriver &&
+        reglerFor(ny)
+          .haandtak(ny, omgivelser)
+          .find((h) => h.id === spiss)?.art === 'maal';
+      lagre(redaktor, ill, ny, beholder && spiss ? spiss : null);
     },
     klikk: () => {
       if (haandtak.id === NY_PEKER) redaktor.utfor(leggTilPeker);

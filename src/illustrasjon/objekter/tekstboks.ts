@@ -121,14 +121,19 @@ export const tekstboks: Objektregler<Tekstboks> = {
     }),
   haandtak: (o, { punkt }) => [
     ...rekthaandtak(o.rekt, ['v', 'o']),
-    ...o.pekere.map(
-      (p, i): Haandtak => ({
-        id: p.id,
-        navn: o.pekere.length > 1 ? `Peker ${i + 1}` : 'Peker',
-        punkt: p.maal,
-        art: 'maal',
-        peker: 'move',
-      }),
+    // Et mål inne i boksen har ingen synlig peker, og håndtaket ville ligget oppå teksten.
+    ...o.pekere.flatMap((p, i): Haandtak[] =>
+      pekerstart(o.rekt, o.hjorneradius, p.maal)
+        ? [
+            {
+              id: p.id,
+              navn: o.pekere.length > 1 ? `Peker ${i + 1}` : 'Peker',
+              punkt: p.maal,
+              art: 'maal',
+              peker: 'move',
+            },
+          ]
+        : [],
     ),
     {
       id: NY_PEKER,
