@@ -352,6 +352,23 @@ test.describe('klippe, kopiere og flytte', () => {
     expect(await oversikt(page)).toEqual(['Først', '400', 'Midten', '300', 'Sist']);
   });
 
+  test('håndtaket gir de samme valgene i en meny, med trykk og med tastatur', async ({ page }) => {
+    await toBilder(page);
+    await bilder(page).nth(1).hover();
+    await page.getByRole('button', { name: 'Flytt bilde 2' }).click();
+    await page.getByRole('menuitem', { name: 'Flytt opp' }).click();
+    expect(await oversikt(page)).toEqual(['Først', '400', '300', 'Midten', 'Sist']);
+
+    await page.getByRole('button', { name: 'Flytt bilde 1' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Flytt opp' })).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    expect(await oversikt(page)).toEqual(['Først', '300', 'Midten', 'Sist']);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(bilder(page)).toHaveCount(2);
+  });
+
   test('Alt og piltaster flytter det valgte bildet', async ({ page }) => {
     await toBilder(page);
     await bilder(page).first().click();

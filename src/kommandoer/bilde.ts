@@ -1,4 +1,4 @@
-import { flyttNed, flyttOpp } from '../redigering/flytting';
+import { flyttNed, flyttOpp, slettValgt } from '../redigering/flytting';
 import { velgOgSettInnBilder } from '../redigering/innsetting';
 import type { Kommando } from './kommando';
 
@@ -23,4 +23,16 @@ export const bildekommandoer = {
     snarveier: ['Alt-ArrowDown'],
     utfor: flyttNed,
   },
+  slettBilde: {
+    id: 'slett-bilde',
+    navn: 'Slett bilde',
+    ikon: 'slett',
+    fare: true,
+    utfor: slettValgt,
+  },
 } satisfies Record<string, Kommando>;
+
+const { flyttOpp: opp, flyttNed: ned, slettBilde } = bildekommandoer;
+
+/** Det som kan gjøres med hele illustrasjonen, gruppert slik det vises i menyer. */
+export const bildehandlinger: readonly (readonly Kommando[])[] = [[opp, ned], [slettBilde]];

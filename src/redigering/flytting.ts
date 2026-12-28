@@ -1,3 +1,4 @@
+import { deleteSelection } from 'prosemirror-commands';
 import { closeHistory } from 'prosemirror-history';
 import {
   type Command,
@@ -21,14 +22,20 @@ export function flyttIllustrasjon(state: EditorState, id: string, til: number): 
   return closeHistory(tr);
 }
 
+const valgtIllustrasjon = ({ selection }: EditorState): NodeSelection | null =>
+  selection instanceof NodeSelection && erIllustrasjon(selection.node) ? selection : null;
+
+export const slettValgt: Command = (state, dispatch) =>
+  valgtIllustrasjon(state) !== null && deleteSelection(state, dispatch);
+
 /** Flytter den valgte illustrasjonen forbi blokken over eller under. */
 const flyttForbi =
   (retning: 'opp' | 'ned'): Command =>
   (state, dispatch) => {
-    const { selection, doc } = state;
-    if (!(selection instanceof NodeSelection) || !erIllustrasjon(selection.node)) return false;
-    const nabo =
-      retning === 'opp' ? selection.$from.nodeBefore : doc.resolve(selection.to).nodeAfter;
+    const selection = valgtIllustrasjon(state);
+    if (!selection) return false;
+    const { $from, $to } = selection;
+    const nabo = retning === 'opp' ? $from.nodeBefore : $to.nodeAfter;
     if (!nabo) return false;
     const til = retning === 'opp' ? selection.from - nabo.nodeSize : selection.to + nabo.nodeSize;
     const tr = flyttIllustrasjon(state, illustrasjonI(selection.node).id, til);
