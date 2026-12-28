@@ -24,7 +24,7 @@ export function kobleOkt(okt: Okt, redaktor: Redaktor): () => void {
       if (!erBytte) return;
       // Arkene må være tegnet før siden er lang nok til å rulles.
       requestAnimationFrame(() => {
-        if (!document.querySelector(':popover-open'))
+        if (!document.querySelector(':popover-open:not(.verktoytips)'))
           redaktor.visning?.dom.focus({ preventScroll: true });
         window.scrollTo({ top: posisjon?.rulling ?? 0, behavior: 'instant' });
       });
