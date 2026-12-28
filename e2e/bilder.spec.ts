@@ -227,7 +227,8 @@ test('et bilde med EXIF-rotasjon står rett vei på skjermen og i PDF-en', async
   expect([skjerm.hoyre, skjerm.venstre, skjerm.nede].map(erRod)).toEqual([true, false, false]);
 
   const nedlasting = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Eksporter PDF' }).click();
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  await page.getByRole('button', { name: 'Last ned PDF' }).click();
   const [side] = await lesPdf(new Uint8Array(await readFile(await (await nedlasting).path())));
   const bilde = side?.bilder[0];
   expect([bilde?.bredde, bilde?.hoyde]).toEqual([200, 400]);

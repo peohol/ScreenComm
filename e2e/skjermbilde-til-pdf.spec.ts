@@ -27,9 +27,12 @@ test('fra blankt ark til gjenåpnet PDF, uten mus og uten oppsett', async ({ pag
   await expect(page.locator('.dokument')).toContainText('Til slutt');
 
   const nedlasting = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Eksporter PDF' }).click();
+  await page.getByRole('button', { name: 'Eksporter' }).click();
+  // Hovedknappen har fokus, så eksporten er ett klikk og Enter.
+  await expect(page.getByRole('button', { name: 'Last ned PDF' })).toBeFocused();
+  await page.keyboard.press('Enter');
   const fil = await nedlasting;
-  expect(fil.suggestedFilename()).toBe('Uten tittel.pdf');
+  expect(fil.suggestedFilename()).toBe('Blåbær, øvelse og mål.pdf');
   const sider = await lesPdf(new Uint8Array(await readFile(await fil.path())));
 
   const tekst = sider.map((s) => s.tekst).join('');

@@ -216,7 +216,12 @@ class Ombryter {
     let oppsett = husket.get(blokk);
     if (oppsett?.bredde !== bredde || oppsett.maaler !== this.maaler) {
       const innrykk = blokk.liste ? (blokk.liste.niva + 1) * listemal.innrykk : 0;
-      const linjer = brytLinjer(stykkerFor(blokk), bredde - innrykk, this.maaler);
+      const linjer = brytLinjer(
+        stykkerFor(blokk),
+        bredde - innrykk,
+        this.maaler,
+        tekststiler[blokk.stil].storrelse,
+      );
       oppsett = { bredde, maaler: this.maaler, innrykk, linjer };
       husket.set(blokk, oppsett);
     }
@@ -353,6 +358,7 @@ class Ombryter {
         enkel(kommentar.tekst, tekststiler.kommentar),
         bredde - listemal.innrykk,
         this.maaler,
+        tekststiler.kommentar.storrelse,
       ),
     }));
     const { linjehoyde: lh, storrelse, luftEtter } = tekststiler.kommentar;
@@ -450,7 +456,12 @@ class Ombryter {
     return {
       hoyde: stil.luftFor + linjehoyde + stil.luftEtter,
       tegn: () => {
-        const [linje] = brytLinjer(enkel(tekst, stil), this.#flate.bredde, this.maaler);
+        const [linje] = brytLinjer(
+          enkel(tekst, stil),
+          this.#flate.bredde,
+          this.maaler,
+          stil.storrelse,
+        );
         if (linje) this.#linje(linje, stil, 0, this.#neste(stil.luftFor), linjehoyde);
         this.#luft = stil.luftEtter;
       },

@@ -1,4 +1,5 @@
 import type { Rekt } from '../dokument/skjema';
+import { skriftstabel } from '../gjengivelse/fonter';
 import type { Banesteg, Tegneelement } from '../gjengivelse/tegneelement';
 
 /** Tegner de samme elementene som PDF-en, som SVG. Bildet må ha kjent størrelse for å kunne klippes. */
@@ -35,7 +36,7 @@ export function Tegning({
             y={e.y}
             fill={e.farge}
             opacity={e.dekkevne}
-            fontFamily={e.skrift.familie}
+            fontFamily={skriftstabel(e.skrift.familie)}
             fontWeight={e.skrift.vekt}
             fontStyle={e.skrift.kursiv ? 'italic' : undefined}
             fontSize={e.skrift.storrelse}
