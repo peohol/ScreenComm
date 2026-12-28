@@ -109,6 +109,22 @@ it('holder formateringen gyldig ved mellomrom, midt i ord og når den overlapper
   );
 });
 
+it('beholder mellomrom i innskutt kode, fordi strengen kan være nøyaktig', () => {
+  const blokker = [
+    tekst([
+      { tekst: 'Bytt ' },
+      { tekst: ' x ', kode: true },
+      { tekst: ' med ' },
+      { tekst: ' y', kode: true, fet: true },
+      { tekst: ' eller ' },
+      { tekst: '  ', kode: true },
+    ]),
+  ];
+  // Markdown stryker ett mellomrom på hver side når begge finnes, og det er noe mellom dem.
+  expect(lagMarkdown(grunnlag(blokker))).toBe('Bytt `  x  ` med **` y`** eller `  `\n');
+  expect(lagPrompt(grunnlag(blokker))).toBe('Bytt ` x ` med **` y`** eller `  `\n');
+});
+
 it('beholder nummereringen i lister med nivåer, bilder mellom punktene og ny start', () => {
   const bilde = testdokument.blokker.find((b) => b.type === 'illustrasjon');
   if (!bilde) throw new Error('Mangler bilde');

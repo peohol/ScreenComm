@@ -8,6 +8,8 @@ const MERKER: readonly Merke[] = ['fet', 'kursiv', 'gjennomstreket', 'utheving']
 export interface Skrivemaate {
   /** Gjør brukerens tekst trygg, slik at mottakeren ser nøyaktig de samme tegnene. */
   rens(tekst: string, forstPaaLinjen: boolean): string;
+  /** Om mottakeren stryker ett mellomrom på hver side i kode, slik Markdown gjør. */
+  strykerLuftIKode: boolean;
   /** `fritt` er usant når teksten henger sammen med bokstavene rundt. */
   merk(tekst: string, merke: Merke, fritt: boolean): string;
   overskrift(niva: number, tekst: string): string;
@@ -92,9 +94,10 @@ function kodeblokk(tekst: string): string {
   return `${g}\n${tekst}\n${g}`;
 }
 
-function innskuttKode(tekst: string): string {
+function innskuttKode(tekst: string, { strykerLuftIKode }: Skrivemaate): string {
   const g = gjerde(tekst, 1);
-  const luft = /^`|`$|^ .* $/.test(tekst) ? ' ' : '';
+  const strykes = strykerLuftIKode && /^ .*[^ ].* $/.test(tekst);
+  const luft = strykes || /^`|`$/.test(tekst) ? ' ' : '';
   return `${g}${luft}${tekst}${luft}${g}`;
 }
 
@@ -162,9 +165,13 @@ function linjer(innhold: readonly Tekstbit[], maate: Skrivemaate): string[] {
   return linjer.map((biter) => skrivBiter(flyttLuftUt(biter), maate));
 }
 
+/** I kode kan mellomrom være en del av strengen brukeren beskriver. */
+const erLuft = (bit: Bit) => !bit.kode && !bit.tekst.trim();
+
 /** Mellomrom ytterst i merket tekst, som i «**fet **», hindrer Markdown i å se merkingen. */
 function flyttLuftUt(biter: readonly Bit[]): Bit[] {
   const delt = biter.flatMap((bit) => {
+    if (bit.kode) return [bit];
     const { tekst } = bit;
     const start = tekst.length - tekst.trimStart().length;
     const slutt = Math.max(start, tekst.trimEnd().length);
@@ -172,7 +179,6 @@ function flyttLuftUt(biter: readonly Bit[]): Bit[] {
       .filter(Boolean)
       .map((del) => ({ ...bit, tekst: del }));
   });
-  const erLuft = (bit: Bit) => !bit.tekst.trim();
   return delt.map((bit, i) => {
     if (!erLuft(bit)) return bit;
     const forrige = delt.slice(0, i).findLast((b) => !erLuft(b));
@@ -185,8 +191,9 @@ function flyttLuftUt(biter: readonly Bit[]): Bit[] {
 /** Om en bit står fritt fra naboen, slik at stjerner mellom dem er gyldig Markdown. */
 function erFri(nabo: Bit | undefined, side: 'foran' | 'bak', aktive: readonly Merke[]): boolean {
   const tegn = [...(nabo?.tekst ?? '')].at(side === 'foran' ? -1 : 0);
-  if (!nabo || !tegn?.trim()) return true;
-  return /\p{P}/u.test(tegn) && nabo.merker.every((m) => aktive.includes(m));
+  if (!nabo || !tegn || (!nabo.kode && !tegn.trim())) return true;
+  // Kode begynner og slutter alltid med `.
+  return (nabo.kode || /\p{P}/u.test(tegn)) && nabo.merker.every((m) => aktive.includes(m));
 }
 
 function skrivBiter(
@@ -208,9 +215,9 @@ function skrivBiter(
       (a, b) => sluttPaa(b) - sluttPaa(a),
     );
     // Et merke kan ikke begynne med mellomrom.
-    if (!ytterst || !bit.tekst.trim()) {
+    if (!ytterst || erLuft(bit)) {
       const forst = !ut.trim() && aktive.length === 0;
-      ut += bit.kode ? innskuttKode(bit.tekst) : maate.rens(bit.tekst, forst);
+      ut += bit.kode ? innskuttKode(bit.tekst, maate) : maate.rens(bit.tekst, forst);
       i += 1;
       continue;
     }
