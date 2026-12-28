@@ -1,5 +1,5 @@
+import { harPunkt, omsluttende, senter, union, utvid } from '../dokument/rekt';
 import type { Objekt, ObjektAv, Punkt, Rekt } from '../dokument/skjema';
-import { harPunkt, omsluttende, senter, union, utvid } from './rekt';
 
 type Trekant = [spiss: Punkt, Punkt, Punkt];
 

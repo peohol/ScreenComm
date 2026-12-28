@@ -83,11 +83,10 @@ const sideskift = v.strictObject({ type: v.literal('sideskift'), retning: sidere
 const felles = {
   id,
   /**
-   * 'bilde' når objektet lå helt innenfor det synlige bildet sist det ble plassert, ellers
-   * 'utvendig'. Settes av redigeringen, aldri av beskjæring, slik at en boks brukeren bevisst
-   * la utenfor kan skilles fra en markering som er skåret bort.
+   * Beskjæringen som gjaldt da objektet sist ble plassert eller flyttet. Beskjæring endrer den
+   * aldri. Dermed kan det brukeren bevisst la utenfor bildet, skilles fra det som er skåret bort.
    */
-  forankring: v.picklist(['bilde', 'utvendig']),
+  plassertI: synligRekt,
   dekkevne: andel,
 };
 

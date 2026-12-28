@@ -4,7 +4,7 @@ import type { Illustrasjon, Objekt, ObjektAv, Rekt } from '../dokument/skjema';
 import { kjede, plasser, punktFra, punktTil, zoomRundt } from './avbildning';
 import { pekerstart, pilform } from './former';
 import { illustrasjonsplass } from './plass';
-import { synlighet } from './synlighet';
+import { klippeflate, synlighet } from './synlighet';
 
 // Forventede tall er regnet ut for hånd fra kravene i sak #1, ikke hentet fra koden.
 
@@ -15,12 +15,13 @@ const rekt = (x: number, y: number, bredde: number, hoyde: number): Rekt => ({
   hoyde,
 });
 const naer = (x: number, y: number) => ({ x: expect.closeTo(x, 6), y: expect.closeTo(y, 6) });
+const HELE = rekt(0, 0, 1600, 900);
 const A4 = { bredde: 481, hoyde: 700 };
 
 const tekstboks = (over: Partial<ObjektAv<'tekstboks'>> = {}): ObjektAv<'tekstboks'> => ({
   type: 'tekstboks',
   id: 'boks',
-  forankring: 'bilde',
+  plassertI: HELE,
   dekkevne: 1,
   rekt: rekt(0, 0, 100, 60),
   tekst: 'Større knapp',
@@ -36,7 +37,7 @@ const tekstboks = (over: Partial<ObjektAv<'tekstboks'>> = {}): ObjektAv<'tekstbo
 const frihand = (punkter: [number, number][]): ObjektAv<'frihand'> => ({
   type: 'frihand',
   id: 'strek',
-  forankring: 'bilde',
+  plassertI: HELE,
   dekkevne: 1,
   penn: 'penn',
   farge: '#ff0000',
@@ -108,22 +109,22 @@ describe('pil', () => {
 
 describe('beskjæring', () => {
   const beskjaering = rekt(200, 100, 1200, 700);
-  const linje = (tilX: number, forankring: 'bilde' | 'utvendig'): Objekt => ({
+  const linje = (fraX: number, tilX: number): Objekt => ({
     type: 'linje',
     id: 'pil',
-    forankring,
+    plassertI: HELE,
     dekkevne: 1,
     farge: '#ff0000',
     tykkelse: 4,
     spisser: 'slutt',
-    fra: { x: 600, y: 300 },
+    fra: { x: fraX, y: 300 },
     til: { x: tilX, y: 300 },
   });
 
   it('skjuler kommentarer og piler med bortskåret mål, uten å endre arbeidsdokumentet', () => {
     const ill = bilde({
       beskjaering,
-      objekter: [linje(100, 'bilde')],
+      objekter: [linje(600, 100)],
       kommentarer: [
         { id: 'k1', punkt: { x: 50, y: 50 }, tekst: 'borte', farge: '#ff0000' },
         { id: 'k2', punkt: { x: 300, y: 300 }, tekst: 'synlig', farge: '#ff0000' },
@@ -141,7 +142,7 @@ describe('beskjæring', () => {
   });
 
   it('skiller tilsiktet utvendig boks fra boks med bortskåret mål', () => {
-    const utvendig = tekstboks({ forankring: 'utvendig', rekt: rekt(-300, 0, 100, 60) });
+    const utvendig = tekstboks({ rekt: rekt(-300, 0, 100, 60) });
     const peker = { id: 'p', maal: { x: 10, y: 10 } };
     const synlige = (o: Objekt) => synlighet(bilde({ beskjaering, objekter: [o] })).synlig.objekter;
     expect(synlige(utvendig)).toHaveLength(1);
@@ -149,11 +150,67 @@ describe('beskjæring', () => {
     expect(synlige(tekstboks())).toHaveLength(0);
   });
 
+  it('fjerner en ramme over bildekanten når kanten skjæres bort', () => {
+    // Eksemplet fra kontrollen av PR 4: strekbredden stikker én piksel utenfor høyre kant.
+    const ramme: Objekt = {
+      type: 'rektangel',
+      id: 'r',
+      plassertI: HELE,
+      dekkevne: 1,
+      farge: '#ff0000',
+      tykkelse: 4,
+      hjorneradius: 0,
+      fyll: null,
+      rekt: rekt(1400, 1, 199, 60),
+    };
+    const hel = synlighet(bilde({ objekter: [ramme] })).synlig;
+    expect(illustrasjonsplass(hel, A4).ramme).toEqual(rekt(0, -1, 1601, 901));
+
+    const nede = bilde({ beskjaering: rekt(0, 300, 800, 500), objekter: [ramme] });
+    expect(synlighet(nede).synlig.objekter).toEqual([]);
+
+    // Skjæres den på midten, stopper den ved kanten i stedet for å utvide illustrasjonen.
+    const midt = synlighet(bilde({ beskjaering: rekt(0, 0, 1500, 900), objekter: [ramme] })).synlig;
+    expect(midt.objekter).toHaveLength(1);
+    expect(illustrasjonsplass(midt, A4).ramme).toEqual(rekt(0, -1, 1500, 901));
+  });
+
+  it('viser en pil utenfra hel så lenge målet er synlig', () => {
+    const pil = linje(1900, 1000);
+    const { synlig } = synlighet(bilde({ beskjaering, objekter: [pil] }));
+    expect(synlig.objekter).toEqual([pil]);
+    expect(klippeflate(pil, beskjaering)).toBeNull();
+  });
+
+  it('fjerner koordinatene til bortskårne deler av en frihåndsstrek', () => {
+    const strek = frihand([
+      [100, 50],
+      [700, 50],
+      [900, 50],
+      [950, 50],
+      [1000, 50],
+    ]);
+    const { synlig, skjult } = synlighet(
+      bilde({ beskjaering: rekt(0, 0, 800, 900), objekter: [strek] }),
+    );
+    // Halve strekbredden (1) følger med, så streken er hel helt ut til kanten.
+    expect(synlig.objekter).toMatchObject([
+      {
+        punkter: [
+          { x: 100, y: 50 },
+          { x: 700, y: 50 },
+          { x: 801, y: 50 },
+        ],
+      },
+    ]);
+    expect(skjult.get('strek')).toBe('beskaaret');
+  });
+
   it('viser bare tillatt del av et detaljutsnitt', () => {
     const utsnitt: Objekt = {
       type: 'utsnitt',
       id: 'u',
-      forankring: 'utvendig',
+      plassertI: HELE,
       dekkevne: 1,
       kilde: rekt(100, 200, 200, 100),
       maal: rekt(2000, 0, 800, 400),
@@ -188,6 +245,35 @@ describe('sladding', () => {
     ]);
   });
 
+  it('lar en sirkel rundt sladden være urørt', () => {
+    const sirkel = frihand([
+      [50, -50],
+      [250, -50],
+      [250, 150],
+      [50, 150],
+      [50, -50],
+    ]);
+    const { synlig, skjult } = synlighet(bilde({ objekter: [sirkel, sladd] }));
+    expect(synlig.objekter[0]).toBe(sirkel);
+    expect(skjult.size).toBe(0);
+  });
+
+  it('utelater detaljutsnitt der sladden legges oppå visningen', () => {
+    const utsnitt: Objekt = {
+      type: 'utsnitt',
+      id: 'u',
+      plassertI: HELE,
+      dekkevne: 1,
+      kilde: rekt(800, 500, 50, 50),
+      maal: rekt(150, 50, 200, 200),
+      ramme: { farge: '#000000', tykkelse: 2 },
+      forbindelse: false,
+    };
+    const { synlig, skjult } = synlighet(bilde({ objekter: [utsnitt, sladd] }));
+    expect(synlig.objekter).toEqual([sladd]);
+    expect(skjult.get('u')).toBe('sladdet');
+  });
+
   it('utelater tekstbokser som treffes', () => {
     const { synlig, skjult } = synlighet(
       bilde({ objekter: [tekstboks({ rekt: rekt(50, 0, 100, 60) }), sladd] }),
@@ -208,7 +294,7 @@ describe('plass på arket', () => {
   });
 
   it('holder utvendige bokser innenfor arket', () => {
-    const boks = tekstboks({ forankring: 'utvendig', rekt: rekt(1700, 0, 400, 60) });
+    const boks = tekstboks({ rekt: rekt(1700, 0, 400, 60) });
     const plass = illustrasjonsplass(bilde({ objekter: [boks] }), A4);
     expect(plass.ramme).toEqual(rekt(0, 0, 2100, 900));
     expect(plass.bredde).toBeCloseTo(481);

@@ -2,6 +2,11 @@
    De samme filene bygges inn i PDF, så tekstmålene blir like på skjerm og i eksport.
    «block» hindrer at sideinndelingen beregnes med en reserveskrift. */
 
+:root {
+  /* Snitt som mangler, finnes heller ikke i PDF-en. */
+  font-synthesis: none;
+}
+
 @font-face {
   font-family: "Literata";
   src: url("./Literata-Regular.ttf") format("truetype");

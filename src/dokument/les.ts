@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { harRekt } from './rekt';
 import { type Dokument, dokumentSkjema, FORMATVERSJON } from './skjema';
 
 export type Lesefeil = 'nyere-format' | 'ugyldig';
@@ -23,20 +24,21 @@ export function lesDokument(data: unknown): Dokument {
     );
   }
   const resultat = v.safeParse(dokumentSkjema, data, { abortEarly: true });
-  if (!resultat.success || !harUnikeIder(resultat.output)) {
+  if (!resultat.success || !erSammenhengende(resultat.output)) {
     throw new Dokumentfeil('ugyldig', 'Dokumentet er skadet eller har ukjent innhold.');
   }
   return resultat.output;
 }
 
-/** Koblinger mellom markør, forklaring og peker bygger på at id-ene er entydige. */
-function harUnikeIder(dokument: Dokument): boolean {
+/** Det skjemaet ikke kan uttrykke: entydige id-er, og beskjæring innenfor originalbildet. */
+function erSammenhengende(dokument: Dokument): boolean {
   const sett = new Set<string>();
   const nye = (id: string) => !sett.has(id) && !!sett.add(id);
   return dokument.blokker.every(
     (b) =>
       b.type !== 'illustrasjon' ||
       (nye(b.id) &&
+        harRekt({ x: 0, y: 0, ...b.kildestorrelse }, b.beskjaering) &&
         b.kommentarer.every((k) => nye(k.id)) &&
         b.objekter.every(
           (o) => nye(o.id) && (o.type !== 'tekstboks' || o.pekere.every((p) => nye(p.id))),

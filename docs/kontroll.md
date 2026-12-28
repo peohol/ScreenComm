@@ -28,6 +28,7 @@ En stor PR, en ny funksjon eller en synlig endring trenger ikke egen godkjenning
 
 - Prosjekteieren har bedt om å se akkurat denne PR-en først.
 - Endringen avviker vesentlig fra sak #1, sender data ut av nettleseren, koster penger eller utvider agentenes tilganger.
+- Endringen svekker sikkerhet eller personvern, også når ingen data sendes ut. Det gjelder særlig sladding, beskjæring, metadata og sikkerhetsreglene i bygget.
 - Endringen kan gjøre dokumenter brukere allerede har lagret, uleselige eller ufullstendige.
 
 Spør én gang, kort: hva som gjenstår å avgjøre, hva det betyr for brukeren, og hva du anbefaler. Fortsett med alt annet imens.

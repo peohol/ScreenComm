@@ -38,7 +38,7 @@ En del bruker bare delene som er nevnt, og `src/design`. Trenger to deler det sa
 
 **Numre lagres ikke.** `nummerer` regner dem ut fra rekkefølgen. Kommentarnumre løper gjennom hele dokumentet, så «kommentar 7» er entydig i en prompt.
 
-**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. Sladden ligger rett over bildet og under markeringene. Tekstbokser den treffer, utelates, og frihåndsstreker kuttes, også i koordinatene.
+**Én regel for synlighet.** `synlighet` avgjør hva beskjæring og sladding fjerner. Originalen endres aldri. Sladden ligger rett over bildet og under markeringene. Tekstbokser og detaljutsnitt den treffer, utelates. Frihåndsstreker kuttes også i koordinatene, fordi de kan være håndskrift. Hvert objekt husker beskjæringen det ble plassert i (`plassertI`), slik at en boks brukeren la utenfor bildet, ikke forveksles med en markering som er skåret bort.
 
 **Én angrehistorikk.** En illustrasjon er én node i ProseMirror med hele innholdet som en uforanderlig verdi. En endring bytter ut verdien, så tekst og grafikk deler historikk. Bildefilen ligger utenfor og kopieres aldri inn i historikken. Zoom, valgt verktøy og valgt objekt er visningstilstand og hører hverken hjemme i dokumentet eller historikken.
 

@@ -1,8 +1,7 @@
+import { union, utvid } from '../dokument/rekt';
 import type { Illustrasjon, Rekt } from '../dokument/skjema';
 import { type Avbildning, plasser } from './avbildning';
-import { omfang } from './former';
-import { union, utvid } from './rekt';
-import { klippes } from './synlighet';
+import { synligOmfang } from './synlighet';
 
 /** 1 kildepiksel vises som 1 CSS-piksel når det er plass. */
 const NATURLIG_SKALA = 72 / 96;
@@ -35,7 +34,7 @@ export function illustrasjonsplass(
 
   const ramme = union([
     beskjaering,
-    ...synlig.objekter.filter((o) => !klippes(o)).map(omfang),
+    ...synlig.objekter.map((o) => synligOmfang(o, beskjaering)).filter((r) => r !== null),
     ...synlig.kommentarer.map((k) => utvid({ ...k.punkt, bredde: 0, hoyde: 0 }, markorradius)),
   ]);
   const skala = Math.min(uten, maks.bredde / ramme.bredde, maks.hoyde / ramme.hoyde);

@@ -2,9 +2,16 @@
  * Hva som er igjen av en illustrasjon etter beskjæring og sladding. Dette er eneste kilde til
  * reglene: redigeringen, forhåndsvisningen og alle delingsformater bruker resultatet herfra.
  */
-import type { Illustrasjon, Objekt, ObjektAv, Punkt, Rekt } from '../dokument/skjema';
+import { beroerer, bunn, harPunkt, harRekt, hoyre, snitt, utvid } from '../dokument/rekt';
+import {
+  GRENSER,
+  type Illustrasjon,
+  type Objekt,
+  type ObjektAv,
+  type Punkt,
+  type Rekt,
+} from '../dokument/skjema';
 import { omfang } from './former';
-import { beroerer, harPunkt, harRekt, snitt, utvid } from './rekt';
 
 export type Skjultarsak = 'beskaaret' | 'sladdet';
 
@@ -22,7 +29,7 @@ export function synlighet(illustrasjon: Illustrasjon): Synlighet {
 
   const objekter = illustrasjon.objekter.flatMap((objekt): Objekt[] => {
     const synlig = etterBeskjaering(objekt, beskjaering, skjult);
-    return synlig ? etterSladding(synlig, sladder, skjult) : [];
+    return synlig ? etterSladding(synlig, beskjaering, sladder, skjult) : [];
   });
   const kommentarer = illustrasjon.kommentarer.filter((k) => {
     if (harPunkt(beskjaering, k.punkt)) return true;
@@ -31,6 +38,36 @@ export function synlighet(illustrasjon: Illustrasjon): Synlighet {
   });
   return { synlig: { ...illustrasjon, objekter, kommentarer }, skjult };
 }
+
+/** Om brukeren plasserte objektet helt utenfor det synlige bildet. */
+const erUtvendig = (objekt: Exclude<Objekt, { type: 'sladd' }>): boolean =>
+  !beroerer(omfang(objekt), objekt.plassertI);
+
+/**
+ * Flaten objektet skal klippes mot når det tegnes, eller null når det vises helt. Det klippes
+ * bare mot kanter som er beskåret etter at objektet ble plassert. En ramme som går litt utenfor
+ * bildekanten, beholder derfor den ytre delen til akkurat den kanten skjæres bort.
+ */
+export function klippeflate(objekt: Objekt, beskjaering: Rekt): Rekt | null {
+  if (objekt.type === 'sladd') return beskjaering;
+  if (objekt.type === 'tekstboks' || objekt.type === 'utsnitt' || erUtvendig(objekt)) return null;
+  const forrige = objekt.plassertI;
+  if (objekt.type === 'linje' && ![objekt.fra, objekt.til].every((p) => harPunkt(forrige, p))) {
+    return null;
+  }
+  const venstre = beskjaering.x > forrige.x ? beskjaering.x : -GRENSER.koordinat;
+  const topp = beskjaering.y > forrige.y ? beskjaering.y : -GRENSER.koordinat;
+  const h = hoyre(beskjaering) < hoyre(forrige) ? hoyre(beskjaering) : GRENSER.koordinat;
+  const b = bunn(beskjaering) < bunn(forrige) ? bunn(beskjaering) : GRENSER.koordinat;
+  const flate = { x: venstre, y: topp, bredde: h - venstre, hoyde: b - topp };
+  return harRekt(flate, omfang(objekt)) ? null : flate;
+}
+
+/** Plassen objektet faktisk får i den ferdige illustrasjonen. */
+export const synligOmfang = (objekt: Objekt, beskjaering: Rekt): Rekt | null => {
+  const flate = klippeflate(objekt, beskjaering);
+  return flate ? snitt(omfang(objekt), flate) : omfang(objekt);
+};
 
 function etterBeskjaering(
   objekt: Objekt,
@@ -59,94 +96,121 @@ function etterBeskjaering(
       return { ...objekt, kilde, maal };
     }
     case 'tekstboks': {
+      if (objekt.pekere.length === 0) break;
       const pekere = objekt.pekere.filter((p) => {
         if (harPunkt(beskjaering, p.maal)) return true;
         skjult.set(p.id, 'beskaaret');
         return false;
       });
       // En boks som bare forklarte bortskårne detaljer, skal ikke bli stående uten mål.
-      const mistetAlleMaal = objekt.pekere.length > 0 && pekere.length === 0;
-      const utenfor = objekt.forankring === 'bilde' && !beroerer(objekt.rekt, beskjaering);
-      if (mistetAlleMaal || (utenfor && pekere.length === 0)) return skjul(objekt.id);
-      return { ...objekt, pekere };
+      return pekere.length === 0 ? skjul(objekt.id) : { ...objekt, pekere };
     }
     case 'linje': {
-      const maal =
-        objekt.spisser === 'ingen'
-          ? []
-          : objekt.spisser === 'slutt'
-            ? [objekt.til]
-            : [objekt.fra, objekt.til];
-      if (maal.length > 0 && !maal.some((p) => harPunkt(beskjaering, p))) return skjul(objekt.id);
-      break;
+      if (objekt.spisser === 'ingen') break;
+      const maal = objekt.spisser === 'slutt' ? [objekt.til] : [objekt.fra, objekt.til];
+      return maal.some((p) => harPunkt(beskjaering, p)) ? objekt : skjul(objekt.id);
     }
   }
-  return objekt.forankring === 'utvendig' || beroerer(omfang(objekt), beskjaering)
-    ? objekt
-    : skjul(objekt.id);
+  return erUtvendig(objekt) || beroerer(omfang(objekt), beskjaering) ? objekt : skjul(objekt.id);
 }
 
+/** Fjerner det en sladd treffer. For frihåndsstreker fjernes også det som er skåret bort. */
 function etterSladding(
   objekt: Objekt,
+  beskjaering: Rekt,
   sladder: readonly Rekt[],
   skjult: Map<string, Skjultarsak>,
 ): Objekt[] {
-  if (objekt.type === 'tekstboks' && sladder.some((s) => snitt(s, objekt.rekt))) {
+  if (objekt.type === 'tekstboks' || objekt.type === 'utsnitt') {
+    const flate = objekt.type === 'tekstboks' ? objekt.rekt : objekt.maal;
+    if (!sladder.some((s) => snitt(s, flate))) return [objekt];
     skjult.set(objekt.id, 'sladdet');
     return [];
   }
   if (objekt.type !== 'frihand') return [objekt];
-  const truffet = sladder.filter((s) => beroerer(s, omfang(objekt)));
-  if (truffet.length === 0) return [objekt];
-  skjult.set(objekt.id, 'sladdet');
-  return kuttStrek(objekt, truffet);
+
+  // Koordinatene kan røpe håndskrift. Derfor kuttes selve streken, ikke bare tegningen av den.
+  const margin = objekt.tykkelse / 2;
+  const flate = klippeflate(objekt, beskjaering);
+  const beskaaret = flate
+    ? kutt([objekt.punkter], (a, b) => utenfor(dekketDel(a, b, utvid(flate, margin))))
+    : [objekt.punkter];
+  const sladdet = sladder.reduce(
+    (biter, s) => kutt(biter, (a, b) => innenfor(dekketDel(a, b, utvid(s, margin)))),
+    beskaaret,
+  );
+  if (sladdet !== beskaaret) skjult.set(objekt.id, 'sladdet');
+  else if (flate) skjult.set(objekt.id, 'beskaaret');
+  if (sladdet.length === 1 && sladdet[0] === objekt.punkter) return [objekt];
+  return sladdet.map(
+    (punkter, i): ObjektAv<'frihand'> => ({
+      ...objekt,
+      id: `${objekt.id}:${i}`,
+      punkter,
+    }),
+  );
 }
 
-/** Fjerner delene av en frihåndsstrek som ligger under en sladd, også fra koordinatlisten. */
-function kuttStrek(strek: ObjektAv<'frihand'>, sladder: readonly Rekt[]): ObjektAv<'frihand'>[] {
-  const forbudt = sladder.map((s) => utvid(s, strek.tykkelse / 2));
+/** Andeler av et linjestykke, fra 0 til 1. */
+type Andel = [fra: number, til: number];
+type Bane = Punkt[];
+
+const innenfor = (del: Andel | null): Andel[] => (del ? [del] : []);
+const utenfor = (del: Andel | null): Andel[] =>
+  del ? [[0, del[0]] as Andel, [del[1], 1] as Andel].filter(([fra, til]) => til > fra) : [[0, 1]];
+
+/**
+ * Fjerner delene av banene som `fjernes` peker ut. Returnerer nøyaktig samme liste når ingenting
+ * treffes, slik at en urørt strek beholder identiteten sin.
+ */
+function kutt(baner: Bane[], fjernes: (fra: Punkt, til: Punkt) => Andel[]): Bane[] {
+  let endret = false;
+  const resultat = baner.flatMap((bane) => {
+    const biter = kuttBane(bane, fjernes);
+    if (biter.length !== 1 || biter[0] !== bane) endret = true;
+    return biter;
+  });
+  return endret ? resultat : baner;
+}
+
+function kuttBane(bane: Bane, fjernes: (fra: Punkt, til: Punkt) => Andel[]): Bane[] {
+  const [forste, ...resten] = bane;
+  if (!forste) return [];
+  if (resten.length === 0) return fjernes(forste, forste).length > 0 ? [] : [bane];
+
   const biter: Punkt[][] = [];
   let bit: Punkt[] = [];
-  const avslutt = () => {
-    if (bit.length > 0) biter.push(bit);
-    bit = [];
-  };
-  const [forste, ...resten] = strek.punkter;
-  if (!forste) return [];
-  if (resten.length === 0) return forbudt.some((r) => harPunkt(r, forste)) ? [] : [strek];
-
+  let truffet = false;
   let fra = forste;
   for (const til of resten) {
-    const ved = (t: number): Punkt => ({
-      x: fra.x + (til.x - fra.x) * t,
-      y: fra.y + (til.y - fra.y) * t,
-    });
+    const ved = (t: number): Punkt =>
+      t === 0
+        ? fra
+        : t === 1
+          ? til
+          : { x: fra.x + (til.x - fra.x) * t, y: fra.y + (til.y - fra.y) * t };
     let t = 0;
-    const dekket = forbudt
-      .map((r) => dekketDel(fra, til, r))
-      .filter((d) => d !== null)
-      .sort((a, b) => a[0] - b[0]);
-    for (const [inn, ut] of dekket) {
+    for (const [inn, ut] of fjernes(fra, til)) {
+      truffet = true;
       if (inn > t) bit.push(...(bit.length === 0 ? [ved(t)] : []), ved(inn));
-      if (ut > t) {
-        avslutt();
-        t = ut;
-      }
+      if (bit.length > 0) biter.push(bit);
+      bit = [];
+      t = ut;
     }
     if (t < 1) bit.push(...(bit.length === 0 ? [ved(t)] : []), til);
     fra = til;
   }
-  avslutt();
-  return biter.map((punkter, i) => ({ ...strek, id: `${strek.id}:${i}`, punkter }));
+  if (bit.length > 0) biter.push(bit);
+  return truffet ? biter : [bane];
 }
 
-/** Andelen [inn, ut] av linjestykket som ligger i rektangelet (Liang–Barsky). */
-function dekketDel(fra: Punkt, til: Punkt, r: Rekt): [number, number] | null {
+/** Andelen av linjestykket som ligger i rektangelet (Liang–Barsky). */
+function dekketDel(fra: Punkt, til: Punkt, r: Rekt): Andel | null {
   let inn = 0;
   let ut = 1;
   for (const [start, retning, min, maks] of [
-    [fra.x, til.x - fra.x, r.x, r.x + r.bredde],
-    [fra.y, til.y - fra.y, r.y, r.y + r.hoyde],
+    [fra.x, til.x - fra.x, r.x, hoyre(r)],
+    [fra.y, til.y - fra.y, r.y, bunn(r)],
   ] as const) {
     if (retning === 0) {
       if (start < min || start > maks) return null;
@@ -159,15 +223,3 @@ function dekketDel(fra: Punkt, til: Punkt, r: Rekt): [number, number] | null {
   }
   return inn < ut ? [inn, ut] : null;
 }
-
-/**
- * Om objektet skal klippes mot bildeutsnittet når det tegnes. Tekstbokser, detaljutsnitt og alt
- * brukeren har lagt utenfor bildet, vises alltid helt og får plass i rammen.
- */
-export const klippes = (objekt: Objekt): boolean =>
-  objekt.type === 'sladd' ||
-  (objekt.forankring === 'bilde' && objekt.type !== 'tekstboks' && objekt.type !== 'utsnitt');
-
-/** Verdien `forankring` skal ha når et objekt nettopp er plassert eller flyttet. */
-export const forankringFor = (omfanget: Rekt, beskjaering: Rekt) =>
-  harRekt(beskjaering, omfanget) ? ('bilde' as const) : ('utvendig' as const);

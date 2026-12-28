@@ -1,4 +1,4 @@
-import type { Punkt, Rekt } from '../dokument/skjema';
+import type { Punkt, Rekt } from './skjema';
 
 export const hoyre = (r: Rekt): number => r.x + r.bredde;
 export const bunn = (r: Rekt): number => r.y + r.hoyde;
@@ -44,8 +44,11 @@ export function snitt(a: Rekt, b: Rekt): Rekt | null {
 export const harPunkt = (r: Rekt, p: Punkt): boolean =>
   p.x >= r.x && p.x <= hoyre(r) && p.y >= r.y && p.y <= bunn(r);
 
-export const harRekt = (ytre: Rekt, indre: Rekt): boolean =>
-  harPunkt(ytre, indre) && harPunkt(ytre, { x: hoyre(indre), y: bunn(indre) });
+/** Med litt slingringsmonn, fordi kantene kan være regnet ut med desimaltall. */
+export const harRekt = (ytre: Rekt, indre: Rekt): boolean => {
+  const y = utvid(ytre, 1e-6);
+  return harPunkt(y, indre) && harPunkt(y, { x: hoyre(indre), y: bunn(indre) });
+};
 
 /** Berører også når den ene er en strek uten bredde eller høyde. */
 export const beroerer = (a: Rekt, b: Rekt): boolean =>

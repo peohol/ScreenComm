@@ -34,6 +34,10 @@ describe('lesDokument', () => {
     ['ukjent blokktype', { blokker: [{ type: 'html', html: '<b>' }] }],
     ['like id-er', { blokker: [bilde('i', 'k'), bilde('j', 'k')] }],
     ['manglende id', { id: '' }],
+    [
+      'beskjæring utenfor bildet',
+      { blokker: [{ ...bilde('i'), beskjaering: { x: 0, y: 0, bredde: 101, hoyde: 50 } }] },
+    ],
   ])('avviser %s', (_, endring) => {
     expect(() => lesDokument({ ...nyttDokument(), ...endring })).toThrow(Dokumentfeil);
   });
