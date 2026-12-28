@@ -47,6 +47,12 @@ export function useHandlinger(okt: Okt): Handlinger {
     [lukk],
   );
 
+  // Er dokumentet blitt lagret i mellomtiden, er det ikke lenger noe å forkaste.
+  const erLagret = useOkt(okt).status.type === 'lagret';
+  useEffect(() => {
+    if (stoppet && erLagret) lukk();
+  }, [stoppet, erLagret, lukk]);
+
   const lastNedArbeidsfil = useCallback(async () => {
     try {
       const { fil, navn } = await okt.lagArbeidsfil();

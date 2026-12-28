@@ -25,7 +25,7 @@ export function Dokumentlinje({ okt, handlinger }: { okt: Okt; handlinger: Handl
       if (!(hendelse.ctrlKey || hendelse.metaKey) || hendelse.shiftKey || hendelse.altKey) return;
       if (hendelse.key.toLowerCase() !== 's') return;
       hendelse.preventDefault();
-      void okt.lagreNa();
+      void okt.provIgjen();
     };
     window.addEventListener('keydown', lagre);
     return () => window.removeEventListener('keydown', lagre);

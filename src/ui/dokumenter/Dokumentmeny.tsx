@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { Lagringsfeil } from '../../lagring/feil';
 import type { Dokumentinfo } from '../../lagring/lager';
 import type { Okt } from '../../lagring/okt';
 import { Ikon } from '../Ikon';
@@ -21,9 +22,21 @@ export function Dokumentmeny({ okt, handlinger }: { okt: Okt; handlinger: Handli
   const flate = useRef<HTMLDivElement>(null);
   const filvelger = useRef<HTMLInputElement>(null);
   const [apen, settApen] = useState(false);
+  /** Papirkurven trenger plass. Når det er fullt, må sletting være for godt. */
+  const [ikkePlassTil, settIkkePlassTil] = useState<string | null>(null);
   const { utfor } = handlinger;
 
   const lukk = () => flate.current?.hidePopover();
+  const slett = async (dokument: string, valg?: { forkast: boolean }) => {
+    try {
+      await okt.slett(dokument, valg);
+    } catch (feil) {
+      if (!(feil instanceof Lagringsfeil && feil.arsak === 'full')) throw feil;
+      settIkkePlassTil(dokument);
+      // Kommer valget fra varselet, er menyen lukket.
+      if (!flate.current?.matches(':popover-open')) flate.current?.showPopover();
+    }
+  };
   /** Menyen lukkes straks. Går noe galt, står det i varselet under verktøylinjen. */
   const ogLukk = (handling: Parameters<Handlinger['utfor']>[0]) => () => {
     lukk();
@@ -56,7 +69,10 @@ export function Dokumentmeny({ okt, handlinger }: { okt: Okt; handlinger: Handli
           hendelse.currentTarget.style.setProperty('--topp', `${kant.bottom}px`);
           hendelse.currentTarget.style.setProperty('--venstre', `${kant.left}px`);
         }}
-        onToggle={(hendelse) => settApen(hendelse.newState === 'open')}
+        onToggle={(hendelse) => {
+          settApen(hendelse.newState === 'open');
+          if (hendelse.newState === 'closed') settIkkePlassTil(null);
+        }}
       >
         <button
           type="button"
@@ -103,7 +119,15 @@ export function Dokumentmeny({ okt, handlinger }: { okt: Okt; handlinger: Handli
             if (fil) void utfor((valg) => okt.importer(fil, valg));
           }}
         />
-        {apen && <Dokumentliste okt={okt} handlinger={handlinger} lukk={lukk} />}
+        {apen && (
+          <Dokumentliste
+            okt={okt}
+            handlinger={handlinger}
+            lukk={lukk}
+            slett={slett}
+            ikkePlassTil={ikkePlassTil}
+          />
+        )}
       </div>
     </>
   );
@@ -113,9 +137,11 @@ interface Listeegenskaper {
   okt: Okt;
   handlinger: Handlinger;
   lukk: () => void;
+  slett: (id: string, valg?: { forkast: boolean }) => Promise<void>;
+  ikkePlassTil: string | null;
 }
 
-function Dokumentliste({ okt, handlinger, lukk }: Listeegenskaper) {
+function Dokumentliste({ okt, handlinger, lukk, slett, ikkePlassTil }: Listeegenskaper) {
   const { id: apentId } = useOkt(okt);
   const alle = useDokumentliste(okt, true);
   const [nettoppSlettet, settNettoppSlettet] = useState<string | null>(null);
@@ -136,10 +162,15 @@ function Dokumentliste({ okt, handlinger, lukk }: Listeegenskaper) {
                   <button
                     type="button"
                     className="tekstknapp"
-                    onClick={() => void handlinger.utfor(() => okt.lager.gjenopprett(d.id))}
+                    onClick={() => void handlinger.utfor(() => okt.gjenopprett(d.id))}
                   >
                     Angre
                   </button>
+                </>
+              ) : d.id === ikkePlassTil ? (
+                <>
+                  <span className="dokumentnavn dempet">Ikke plass i papirkurven</span>
+                  <SlettForGodt id={d.id} okt={okt} handlinger={handlinger} />
                 </>
               ) : (
                 <>
@@ -161,8 +192,9 @@ function Dokumentliste({ okt, handlinger, lukk }: Listeegenskaper) {
                     aria-label={`Slett «${d.tittel}»`}
                     title="Slett"
                     onClick={async () => {
-                      if (await handlinger.utfor(() => okt.slett(d.id))) settNettoppSlettet(d.id);
-                      else lukk();
+                      if (await handlinger.utfor((valg) => slett(d.id, valg))) {
+                        settNettoppSlettet(d.id);
+                      } else lukk();
                     }}
                   >
                     <Ikon navn="slett" liten />
@@ -211,28 +243,35 @@ function Slettet({
   okt: Okt;
   handlinger: Handlinger;
 }) {
-  const [spor, settSpor] = useState(false);
   return (
     <li>
       <span className="dokumentnavn">{dokument.tittel}</span>
       <button
         type="button"
         className="tekstknapp"
-        onClick={() => void handlinger.utfor(() => okt.lager.gjenopprett(dokument.id))}
+        onClick={() => void handlinger.utfor(() => okt.gjenopprett(dokument.id))}
       >
         Gjenopprett
       </button>
-      <button
-        type="button"
-        className={spor ? 'tekstknapp fare' : 'tekstknapp'}
-        onBlur={() => settSpor(false)}
-        onClick={() => {
-          if (spor) void handlinger.utfor(() => okt.lager.slettForGodt(dokument.id));
-          else settSpor(true);
-        }}
-      >
-        {spor ? 'Kan ikke angres. Slett?' : 'Slett for godt'}
-      </button>
+      <SlettForGodt id={dokument.id} okt={okt} handlinger={handlinger} />
     </li>
+  );
+}
+
+/** Kan ikke angres, så det trengs to trykk på samme knapp. */
+function SlettForGodt({ id, okt, handlinger }: { id: string; okt: Okt; handlinger: Handlinger }) {
+  const [spor, settSpor] = useState(false);
+  return (
+    <button
+      type="button"
+      className={spor ? 'tekstknapp fare' : 'tekstknapp'}
+      onBlur={() => settSpor(false)}
+      onClick={() => {
+        if (spor) void handlinger.utfor(() => okt.slettForGodt(id));
+        else settSpor(true);
+      }}
+    >
+      {spor ? 'Kan ikke angres. Slett?' : 'Slett for godt'}
+    </button>
   );
 }

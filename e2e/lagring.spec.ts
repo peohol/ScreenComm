@@ -184,21 +184,31 @@ test('sletting kan angres, og papirkurven kan tømmes', async ({ page }) => {
   await expect(page.getByText('Papirkurv')).toHaveCount(0);
 });
 
-test('full kvote: arbeidet blir stående og kan lastes ned', async ({ browser, baseURL }) => {
-  const kontekst = await browser.newContext();
-  const page = await kontekst.newPage();
+/** Egen profil med reell kvotegrense. */
+async function medKvote(nettleser: Browser, adresse: string | undefined, quotaSize: number) {
+  const kontekst = await nettleser.newContext();
+  const side = await kontekst.newPage();
   // Settes før første lagring, fordi Chromium husker ledig plass en stund etterpå.
-  const cdp = await kontekst.newCDPSession(page);
-  const origin = new URL(baseURL ?? '').origin;
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 200_000 });
-  await page.goto('/');
+  const cdp = await kontekst.newCDPSession(side);
+  const { origin } = new URL(adresse ?? '');
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize });
+  await side.goto('/');
+  return { side, opphev: () => cdp.send('Storage.overrideQuotaForOrigin', { origin }) };
+}
 
-  let tall = 1;
-  const stoy = png(1200, 900, () => {
+/** Lar seg ikke komprimere, så filen blir omtrent én byte per piksel. */
+function stoy(fro: number): Buffer {
+  let tall = fro;
+  return png(1200, 900, () => {
     tall = (tall * 48_271) % 2_147_483_647;
     return tall & 255;
   });
-  await importer(page, arbeidsfil('Stort bilde', stoy, { bredde: 1200, hoyde: 900 }).fil);
+}
+const STOR = { bredde: 1200, hoyde: 900 };
+
+test('full kvote: arbeidet blir stående og kan lastes ned', async ({ browser, baseURL }) => {
+  const { side: page, opphev } = await medKvote(browser, baseURL, 200_000);
+  await importer(page, arbeidsfil('Stort bilde', stoy(1), STOR).fil);
   const varsel = page.getByRole('alert');
   await expect(varsel).toContainText('ikke mer lagringsplass');
   await expect(page.getByText('Ikke lagret', { exact: true })).toBeVisible();
@@ -212,10 +222,10 @@ test('full kvote: arbeidet blir stående og kan lastes ned', async ({ browser, b
   await page.getByRole('button', { name: 'Nytt dokument' }).click();
   await expect(varsel).toContainText('Dokumentet er ikke lagret');
   await expect(tittel(page)).toHaveValue('Stort bilde');
-  await varsel.getByRole('button', { name: 'Lukk' }).click();
 
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin });
-  await varsel.getByRole('button', { name: 'Prøv igjen' }).click();
+  // Når lagringen lykkes, er det ikke lenger noe å forkaste.
+  await opphev();
+  await page.keyboard.press('Control+s');
   await lagret(page);
   await expect(varsel).toHaveCount(0);
 
@@ -223,6 +233,99 @@ test('full kvote: arbeidet blir stående og kan lastes ned', async ({ browser, b
   await importer(ren, { name: 'x.screencomm', mimeType: '', buffer: data });
   await expect(tittel(ren)).toHaveValue('Stort bilde');
   await lagret(ren);
+});
+
+test('full kvote: sletting for godt gir plass til det åpne dokumentet', async ({
+  browser,
+  baseURL,
+}) => {
+  const { side } = await medKvote(browser, baseURL, 5_000_000);
+  const status = side.getByText(/^(Lagret|Ikke lagret)$/);
+  let antall = 0;
+  do {
+    antall += 1;
+    await importer(side, arbeidsfil(`Nummer ${antall}`, stoy(antall), STOR).fil);
+    await expect(tittel(side)).toHaveValue(`Nummer ${antall}`);
+    await expect(status).toBeVisible();
+  } while ((await status.textContent()) === 'Lagret' && antall < 10);
+  await expect(side.getByRole('alert')).toContainText('ikke mer lagringsplass');
+
+  await apneMeny(side);
+  await side.getByRole('button', { name: 'Slett «Nummer 1»' }).click();
+  const iKurven = side.getByRole('button', { name: 'Angre' });
+  const forGodt = side.getByRole('button', { name: 'Slett for godt' });
+  await expect(iKurven.or(forGodt)).toBeVisible();
+  if (await iKurven.isVisible()) {
+    await side.keyboard.press('Escape');
+    await apneMeny(side);
+    await side.getByText('Papirkurv (1)').click();
+  }
+  await forGodt.click();
+  await side.getByRole('button', { name: 'Kan ikke angres. Slett?' }).click();
+  await lagret(side);
+  await expect(side.getByRole('alert')).toHaveCount(0);
+  await side.reload();
+  await expect(tittel(side)).toHaveValue(`Nummer ${antall}`);
+});
+
+test('forkast og gå videre sletter det åpne dokumentet når det ikke lar seg lagre', async ({
+  page,
+}) => {
+  await tittel(page).fill('Skal bort');
+  await lagret(page);
+  // Bare selve dokumentet er umulig å skrive, slik at papirkurven fortsatt virker.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (verdi, nokkel) {
+      if (this.name === 'dokumenter') throw new DOMException('feil', 'UnknownError');
+      return put.call(this, verdi, nokkel);
+    };
+  });
+  await tittel(page).fill('Skal bort nå');
+  await expect(page.getByText('Ikke lagret', { exact: true })).toBeVisible();
+  await apneMeny(page);
+  await page.getByRole('button', { name: 'Slett «Skal bort»' }).click();
+  await page.getByRole('button', { name: 'Forkast og gå videre' }).click();
+  await expect(tittel(page)).toHaveValue('');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('slettes dokumentet i en annen fane, vises det her', async ({ page, context }) => {
+  await tittel(page).fill('Delt');
+  await lagret(page);
+  const annen = await context.newPage();
+  await annen.goto('/');
+  await apneMeny(annen);
+  await annen.getByRole('button', { name: 'Slett «Delt»' }).click();
+  const varsel = page.getByRole('alert');
+  await expect(varsel).toContainText('papirkurven');
+  await annen.keyboard.press('Escape');
+  await apneMeny(annen);
+  await annen.getByText('Papirkurv (1)').click();
+  await annen.getByRole('button', { name: 'Slett for godt' }).click();
+  await annen.getByRole('button', { name: 'Kan ikke angres. Slett?' }).click();
+  await expect(varsel).toContainText('finnes bare i denne fanen');
+  await expect(page.getByText('Ikke lagret', { exact: true })).toBeVisible();
+  await varsel.getByRole('button', { name: 'Lagre på nytt' }).click();
+  await lagret(page);
+  await page.reload();
+  await expect(tittel(page)).toHaveValue('Delt');
+});
+
+test('prøv igjen åpner det forrige dokumentet etter en feil ved oppstart', async ({ page }) => {
+  await tittel(page).fill('Forrige');
+  await lagret(page);
+  await page.addInitScript(() => {
+    const apne = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = () => {
+      IDBFactory.prototype.open = apne;
+      throw new DOMException('feil', 'UnknownError');
+    };
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Prøv igjen' }).click();
+  await expect(tittel(page)).toHaveValue('Forrige');
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('uten lokal lagring kan appen fortsatt brukes, og arbeidsfilen lastes ned', async ({

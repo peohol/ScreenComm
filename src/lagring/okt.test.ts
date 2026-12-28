@@ -208,6 +208,71 @@ it('sletter det åpne dokumentet med siste endring, slik at angring gir alt tilb
   expect(f.innhold()).toEqual([avsnitt('siste ord')]);
 });
 
+it('slettes dokumentet for godt i en annen fane, sier ikke denne «lagret»', async () => {
+  const f = fane();
+  const a = await f.okt.leggTilBilde(new Blob(['a']));
+  f.skriv(avsnitt('åpent her'), bildeblokk(a));
+  await f.okt.lagreNa();
+  const { id } = f.okt.tilstand();
+  const g = fane();
+  await g.okt.slett(id);
+  await vi.waitFor(() => expect(f.okt.tilstand().iPapirkurv).toBe(true));
+  await g.okt.gjenopprett(id);
+  await vi.waitFor(() => expect(f.okt.tilstand().iPapirkurv).toBe(false));
+  expect(f.status()).toBe('lagret');
+
+  await g.okt.slettForGodt(id);
+  await vi.waitFor(() => expect(f.status()).toBe('slettet'));
+  expect(f.okt.altErLagret).toBe(false);
+  // Kommer ikke tilbake av seg selv, og forsvinner ikke uten at brukeren har valgt det.
+  await expect(f.okt.nytt()).rejects.toThrow(IkkeLagret);
+  expect(await f.lager.hent(id)).toBeNull();
+
+  await f.okt.provIgjen();
+  expect(f.status()).toBe('lagret');
+  expect((await f.lager.hent(id))?.bilder.size).toBe(1);
+});
+
+it('den som skriver videre i et slettet dokument, beholder det', async () => {
+  const f = fane();
+  f.skriv(avsnitt('før'));
+  await f.okt.lagreNa();
+  await fane().okt.slettForGodt(f.okt.tilstand().id);
+  await vi.waitFor(() => expect(f.status()).toBe('slettet'));
+  f.skriv(avsnitt('etter'));
+  await vi.waitFor(() => expect(f.status()).toBe('lagret'));
+  expect((await f.lager.hent(f.okt.tilstand().id))?.dokument.blokker).toEqual([avsnitt('etter')]);
+});
+
+it('forkast gjelder også når det åpne dokumentet slettes', async () => {
+  const f = fane();
+  f.skriv(avsnitt('lagret'));
+  await f.okt.lagreNa();
+  const { id } = f.okt.tilstand();
+  const lagre = vi.spyOn(f.lager, 'lagre').mockRejectedValue(new Lagringsfeil('utilgjengelig'));
+  f.skriv(avsnitt('ikke lagret'));
+  await expect(f.okt.slett(id)).rejects.toThrow(IkkeLagret);
+  await f.okt.slett(id, { forkast: true });
+  expect(f.okt.tilstand().id).not.toBe(id);
+  expect((await f.lager.info(id))?.slettet).not.toBeNull();
+  lagre.mockRestore();
+});
+
+it('prøver oppstarten på nytt etter en forbigående feil', async () => {
+  const f = fane();
+  f.skriv(avsnitt('forrige'));
+  await f.okt.lagreNa();
+  const g = fane();
+  vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => {
+    throw new DOMException('sperret', 'SecurityError');
+  });
+  await g.okt.start();
+  expect(g.status()).toBe('utilgjengelig');
+  await g.okt.provIgjen();
+  expect(g.status()).toBe('lagret');
+  expect(g.innhold()).toEqual([avsnitt('forrige')]);
+});
+
 it('en ugyldig endring lagres ikke, og angring løser det', async () => {
   const f = fane();
   f.skriv(avsnitt('gyldig'));

@@ -4,7 +4,7 @@ import type { Dokument } from '../dokument/skjema';
 import { filnavn, visningstittel } from '../dokument/tittel';
 import { ARBEIDSFILENDELSE, lagArbeidsfil, lesArbeidsfil } from './arbeidsfil';
 import { type Bildekilde, lagBildekilde } from './bildekilde';
-import { Lagringsfeil, somLagringsfeil } from './feil';
+import { type Lagringsarsak, Lagringsfeil, somLagringsfeil } from './feil';
 import type { Lager, Lagret } from './lager';
 import { beOmVarigPlass, lesSist, type Posisjon, skrivSist } from './nettleser';
 
@@ -33,6 +33,8 @@ export interface Oktbilde {
   status: Lagringsstatus;
   /** Bilder dokumentet viser til, men som ikke lenger finnes i lageret. */
   manglendeBilder: number;
+  /** En annen fane har lagt dokumentet i papirkurven. */
+  iPapirkurv: boolean;
   /** Hvorfor det forrige dokumentet ikke kunne åpnes ved oppstart. */
   oppstartsfeil: string | null;
 }
@@ -70,6 +72,7 @@ export class Okt {
   private klokke: ReturnType<typeof setTimeout> | undefined;
   private frist = 0;
   private feilPaRad = 0;
+  private oppstartFeilet = false;
   private bilde: Oktbilde;
   private readonly lyttere = new Set<() => void>();
 
@@ -82,6 +85,7 @@ export class Okt {
       tittel: '',
       status: { type: 'urort' },
       manglendeBilder: 0,
+      iPapirkurv: false,
       oppstartsfeil: null,
     };
     lager.lytt(({ id, her }) => {
@@ -119,10 +123,12 @@ export class Okt {
   endret(): void {
     this.endring += 1;
     // En konflikt må avgjøres av brukeren. Til da endrer verken status eller lager seg.
-    if (this.harKonflikt) return;
-    // En feil blir stående til lagringen faktisk har lyktes.
+    if (this.har('konflikt')) return;
+    // En feil blir stående til lagringen faktisk har lyktes. Den som skriver videre i et slettet
+    // dokument, vil derimot beholde det.
     const { type } = this.bilde.status;
-    if (type !== 'lagrer' && type !== 'feil') this.oppdater({ status: { type: 'lagrer' } });
+    if (this.har('slettet') || (type !== 'lagrer' && type !== 'feil'))
+      this.oppdater({ status: { type: 'lagrer' } });
     const na = Date.now();
     if (!this.klokke || this.feilPaRad > 0) this.frist = na + TIDER.lengst;
     this.planlegg(Math.min(TIDER.pause, Math.max(0, this.frist - na)));
@@ -169,9 +175,9 @@ export class Okt {
 
   // --- Lagring ---
 
-  private get harKonflikt(): boolean {
+  private har(arsak: Lagringsarsak): boolean {
     const { status } = this.bilde;
-    return status.type === 'feil' && status.feil.arsak === 'konflikt';
+    return status.type === 'feil' && status.feil.arsak === arsak;
   }
 
   get altErLagret(): boolean {
@@ -201,7 +207,8 @@ export class Okt {
 
   private async lagreEn(): Promise<boolean> {
     if (this.altErLagret) return true;
-    if (this.harKonflikt) return false;
+    // Begge deler må brukeren avgjøre. Ellers ville et slettet dokument kommet tilbake av seg selv.
+    if (this.har('konflikt') || this.har('slettet')) return false;
     const endring = this.endring;
     const dokument = { ...this.aktivt(), endret: new Date().toISOString() };
     try {
@@ -213,10 +220,25 @@ export class Okt {
     }
     this.lagretEndring = endring;
     this.feilPaRad = 0;
-    this.oppdater({ status: { type: this.altErLagret ? 'lagret' : 'lagrer' } });
+    this.oppdater({
+      status: { type: this.altErLagret ? 'lagret' : 'lagrer' },
+      iPapirkurv: false,
+    });
     this.huskSist();
     void beOmVarigPlass();
     return true;
+  }
+
+  /** Når brukeren selv ber om det: prøver oppstarten på nytt, eller lagrer uansett årsak til feilen. */
+  async provIgjen(): Promise<void> {
+    if (this.oppstartFeilet && this.endring === 0 && this.dokument.revisjon === 0) {
+      this.oppstartFeilet = false;
+      this.oppdater({ status: { type: 'urort' } });
+      await this.apneSiste(this.bytte);
+      return;
+    }
+    if (this.har('slettet')) this.oppdater({ status: { type: 'lagrer' } });
+    await this.lagreNa();
   }
 
   private lagringFeilet(feil: Lagringsfeil): void {
@@ -229,13 +251,26 @@ export class Okt {
 
   // --- Flere faner ---
 
-  /** Viser det en annen fane har lagret, når denne ikke har egne endringer som ville gått tapt. */
+  /**
+   * Viser det en annen fane har lagret, når denne ikke har egne endringer som ville gått tapt.
+   * Er dokumentet slettet der, får brukeren vite det i stedet for at det fortsatt står «Lagret».
+   */
   async hentNyere(): Promise<void> {
     const { id } = this.dokument;
     const bytte = this.bytte;
     try {
       const info = await this.lager.info(id);
-      if (!info || info.revisjon <= this.dokument.revisjon) return;
+      if (bytte !== this.bytte) return;
+      if (!info) {
+        // Uferdige endringer lagres straks, og da kommer dokumentet tilbake.
+        if (this.dokument.revisjon === 0 || !this.altErLagret || this.pagaende) return;
+        this.endring += 1;
+        this.oppdater({ status: { type: 'feil', feil: new Lagringsfeil('slettet') } });
+        return;
+      }
+      const iPapirkurv = info.slettet !== null;
+      if (iPapirkurv !== this.bilde.iPapirkurv) this.oppdater({ iPapirkurv });
+      if (info.revisjon <= this.dokument.revisjon) return;
       const lagret = await this.lager.hent(id);
       if (!lagret || bytte !== this.bytte || this.pagaende) return;
       if (!this.altErLagret) this.lagringFeilet(new Lagringsfeil('konflikt'));
@@ -261,6 +296,7 @@ export class Okt {
       id: this.dokument.id,
       tittel: this.dokument.tittel,
       status: { type: 'lagrer' },
+      iPapirkurv: false,
     });
     this.endring += 1;
     await this.lagreNa();
@@ -299,8 +335,10 @@ export class Okt {
       if (info && !info.slettet && bytte === this.bytte) await this.apne(info.id);
     } catch (feil) {
       if (feil instanceof Dokumentfeil) this.oppdater({ oppstartsfeil: feil.message });
-      else if (feil instanceof Lagringsfeil) this.oppdater({ status: { type: 'feil', feil } });
-      else throw feil;
+      else if (feil instanceof Lagringsfeil) {
+        this.oppstartFeilet = true;
+        this.oppdater({ status: { type: 'feil', feil } });
+      } else throw feil;
     }
   }
 
@@ -363,6 +401,7 @@ export class Okt {
       tittel: dokument.tittel,
       status: { type: dokument.revisjon > 0 ? 'lagret' : 'urort' },
       manglendeBilder: [...ider].filter((id) => !bilder.has(id)).length,
+      iPapirkurv: false,
       oppstartsfeil: null,
     });
     this.redigering?.vis(dokument, posisjon);
@@ -372,9 +411,22 @@ export class Okt {
   // --- Papirkurv ---
 
   /** Legger dokumentet i papirkurven. Er det åpent, vises et nytt, tomt ark. */
-  async slett(id: string): Promise<void> {
-    if (id === this.dokument.id) await this.nytt();
+  async slett(id: string, valg?: { forkast: boolean }): Promise<void> {
+    if (id === this.dokument.id) await this.nytt(valg);
     await this.lager.leggIPapirkurv(id);
+  }
+
+  async gjenopprett(id: string): Promise<void> {
+    await this.lager.gjenopprett(id);
+    if (id === this.dokument.id) await this.hentNyere();
+  }
+
+  /** Virker også når plassen er full, og lagrer da det åpne dokumentet i plassen som ble ledig. */
+  async slettForGodt(id: string): Promise<void> {
+    // Brukeren har bekreftet at nettopp dette dokumentet skal bort.
+    if (id === this.dokument.id) await this.nytt({ forkast: true });
+    await this.lager.slettForGodt(id);
+    if (!this.altErLagret) await this.lagreNa();
   }
 
   // --- Arbeidsfil ---

@@ -8,7 +8,7 @@ import { type Handlinger, useOkt } from './bruk';
  * dekker arket. Vises bare når noe er galt.
  */
 export function Varsel({ okt, handlinger }: { okt: Okt; handlinger: Handlinger }) {
-  const { status, manglendeBilder, oppstartsfeil } = useOkt(okt);
+  const { id, status, manglendeBilder, iPapirkurv, oppstartsfeil } = useOkt(okt);
   /** Må stå der arbeidsfilen kan lastes ned, før brukeren gjør det. */
   const omFilen = 'Filen inneholder originalbildene, også det som er sladdet eller skåret bort.';
   const lastNed = (
@@ -52,8 +52,17 @@ export function Varsel({ okt, handlinger }: { okt: Okt; handlinger: Handlinger }
     return (
       <Rad tekst={kanLastesNed ? `${message} ${omFilen}` : message}>
         {kanLastesNed && lastNed}
-        <button type="button" onClick={() => void okt.lagreNa()}>
-          Prøv igjen
+        <button type="button" onClick={() => void okt.provIgjen()}>
+          {arsak === 'slettet' ? 'Lagre på nytt' : 'Prøv igjen'}
+        </button>
+      </Rad>
+    );
+  }
+  if (iPapirkurv) {
+    return (
+      <Rad tekst="Dokumentet er lagt i papirkurven i en annen fane.">
+        <button type="button" onClick={() => void handlinger.utfor(() => okt.gjenopprett(id))}>
+          Gjenopprett
         </button>
       </Rad>
     );
